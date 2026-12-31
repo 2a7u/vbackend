@@ -276,6 +276,45 @@ func TestPhase4AdminAndBackupsLifecycle(t *testing.T) {
 		t.Fatalf("expected clean string maintenance_message, got %q", cfgOut.MaintenanceMessage)
 	}
 
+	// 2h. Public remote config defaults to Zain=true, Asiacell=false, Korek=false & updates live
+	st, env = doJSON(t, app, http.MethodGet, "/api/v2/config/public", "", nil)
+	if st != http.StatusOK || !env.OK {
+		t.Fatalf("GET /api/v2/config/public failed: %d %+v", st, env)
+	}
+	var pubCfg struct {
+		Carriers struct {
+			Zain     bool `json:"zain"`
+			Asiacell bool `json:"asiacell"`
+			Korek    bool `json:"korek"`
+		} `json:"carriers"`
+		Debts struct {
+			DefaultMonths        int `json:"default_months"`
+			RoundInstallmentStep int `json:"round_installment_step"`
+		} `json:"debts"`
+	}
+	_ = json.Unmarshal(env.Data, &pubCfg)
+	if !pubCfg.Carriers.Zain || pubCfg.Carriers.Asiacell || pubCfg.Carriers.Korek {
+		t.Fatalf("expected default carriers zain=true, asiacell=false, korek=false, got %+v", pubCfg.Carriers)
+	}
+	if pubCfg.Debts.DefaultMonths != 6 || pubCfg.Debts.RoundInstallmentStep != 250 {
+		t.Fatalf("expected default debts months=6 step=250, got %+v", pubCfg.Debts)
+	}
+	st, _ = doJSON(t, app, http.MethodPut, "/api/v2/admin/config", admToken, map[string]any{
+		"carriers": map[string]bool{"zain": true, "asiacell": true, "korek": false},
+	})
+	if st != http.StatusOK {
+		t.Fatalf("PUT carriers config failed: %d", st)
+	}
+	st, env = doJSON(t, app, http.MethodGet, "/api/v2/config/public", "", nil)
+	_ = json.Unmarshal(env.Data, &pubCfg)
+	if !pubCfg.Carriers.Asiacell || pubCfg.Carriers.Korek {
+		t.Fatalf("expected updated carriers asiacell=true, korek=false, got %+v", pubCfg.Carriers)
+	}
+	// Reset back to default (asiacell=false, korek=false)
+	_, _ = doJSON(t, app, http.MethodPut, "/api/v2/admin/config", admToken, map[string]any{
+		"carriers": map[string]bool{"zain": true, "asiacell": false, "korek": false},
+	})
+
 	// 3. Nightly R2 Backup upload + list verification (gzipped JSON excludes password_hash & keeps pin_encrypted!)
 	st, env = doJSON(t, app, http.MethodPost, "/api/v2/admin/backups/run-nightly", admToken, nil)
 	if st != http.StatusOK || !env.OK || !strings.HasPrefix(uploadedKey, "/backups/") {

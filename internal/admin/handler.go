@@ -103,10 +103,10 @@ func (h *Handler) AppRelease(c *fiber.Ctx) error {
 		"arm64_size":   h.Cfg.AppArm64Size,
 		"arm64_sha256": h.Cfg.AppArm64Sha256,
 		"changelog": []string{
-			"إعادة بناء شاملة بنظام عدم فقدان البيانات، خط ثمانية الموحّد، هوية 60-30-10، التفاعلات الدقيقة الـ 10، والطباعة الحرارية العربية",
-			"خزنة بطاقات رقمية مشفرة بتشفير AES-256-GCM مع حماية كاملة من الخصم المزدوج",
-			"مزامنة سحابية آمنة وحذف ناعم فقط دون أي تصفير للبيانات",
-			"نسخ احتياطي ليلي تلقائي إلى Cloudflare R2",
+			"ترقية فاخرة لواجهات الديون والبطاقات والخطوط والإعدادات بتصميم مصرفي متكامل",
+			"تحكم عن بُعد كامل من لوحة الإدارة (إظهار/إخفاء الشركات والوحدات وإشعار مباشر)",
+			"حساب تلقائي للأقساط الشهرية مع تقريب إلى 250 د.ع وتسجيل خروج فوري",
+			"إصلاح شامل لماسح الباركود برسائل عربية واضحة وزر فلاش وإدخال يدوي",
 		},
 	})
 }
@@ -1074,17 +1074,74 @@ func (h *Handler) SoftDeleteAnnouncement(c *fiber.Ctx) error {
 }
 
 // ============================================================================
-// TAB 7: إعدادات المنصة والنسخ الاحتياطي R2 (لا يوجد تصفير بيانات!)
+// FULL REMOTE CONFIG ENGINE (GET /api/v2/config/public & /api/v2/admin/config)
 // ============================================================================
 
-func (h *Handler) GetConfig(c *fiber.Ctx) error {
+type SimBundlePreset struct {
+	Name       string `json:"name"`
+	Price      int64  `json:"price"`
+	Credit     int64  `json:"credit"`
+	Cost       int64  `json:"cost"`
+	Bonus      int64  `json:"bonus"`
+	Commission int64  `json:"commission"`
+}
+
+func defaultSimBundles() map[string][]SimBundlePreset {
+	return map[string][]SimBundlePreset{
+		"zain": {
+			{Name: "كفو 15", Price: 16000, Credit: 15000, Cost: 2000, Bonus: 1500, Commission: 1000},
+			{Name: "كفو 25", Price: 26000, Credit: 25000, Cost: 2000, Bonus: 1500, Commission: 1500},
+			{Name: "كفو 30", Price: 31000, Credit: 30000, Cost: 2000, Bonus: 1500, Commission: 2000},
+		},
+		"asiacell": {
+			{Name: "خط جاهز", Price: 7000, Credit: 1000, Cost: 2500, Bonus: 1000, Commission: 500},
+			{Name: "باقة 10", Price: 11000, Credit: 10000, Cost: 2500, Bonus: 1000, Commission: 750},
+			{Name: "باقة 20", Price: 21000, Credit: 20000, Cost: 2500, Bonus: 1000, Commission: 1250},
+		},
+		"korek": {
+			{Name: "خط كورك", Price: 6500, Credit: 1000, Cost: 2000, Bonus: 1000, Commission: 500},
+			{Name: "باقة 15", Price: 16000, Credit: 15000, Cost: 2000, Bonus: 1000, Commission: 1000},
+			{Name: "باقة 25", Price: 26000, Credit: 25000, Cost: 2000, Bonus: 1000, Commission: 1500},
+		},
+	}
+}
+
+func (h *Handler) readConfigMap(c *fiber.Ctx) map[string]string {
 	cfg := map[string]string{
+		// Carriers (Korek & Asiacell MUST be false/hidden by default)
+		"carrier_zain":     "true",
+		"carrier_asiacell": "false",
+		"carrier_korek":    "false",
+		// Modules
+		"module_sims":               "true",
+		"module_cards":              "true",
+		"module_ledger":             "true",
+		"module_debts":              "true",
+		"module_expenses":           "true",
+		"module_printer":            "true",
+		"module_barcode_scanner":    "true",
+		"module_whatsapp_reminders": "true",
+		// Billing
+		"billing_zaincash_enabled":         "true",
+		"billing_wallet_topup_enabled":     "true",
+		"billing_activation_codes_enabled": "true",
+		"billing_registration_enabled":     "true",
+		"billing_free_trial_days":          "7",
+		// App / Maintenance
 		"maintenance_mode":         "false",
 		"maintenance_message":      "",
-		"force_update_min_version": h.Cfg.AppReleaseVersion,
+		"force_update":             "false",
+		"force_update_min_version": "2.0.0",
+		"support_whatsapp":         "+9647874500747",
+		"announcement_enabled":     "false",
+		"announcement_text":        "",
+		"download_url":             h.Cfg.AppArm64URL,
+		// Debts
+		"debts_default_months":         "6",
+		"debts_round_installment_step": "250",
+		// Legacy aliases
 		"feature_cards_enabled":    "true",
 		"feature_zaincash_enabled": "true",
-		"download_url":             h.Cfg.AppArm64URL,
 	}
 	rows, err := h.Pool.Query(c.Context(), `SELECT key, value FROM platform_config`)
 	if err == nil {
@@ -1092,19 +1149,120 @@ func (h *Handler) GetConfig(c *fiber.Ctx) error {
 		for rows.Next() {
 			var k, v string
 			if scanErr := rows.Scan(&k, &v); scanErr == nil {
-				cfg[k] = normalizePlainString(v)
+				cfg[k] = v
 			}
 		}
 	}
-	return middleware.OK(c, fiber.Map{
-		"maintenance_mode":         cfg["maintenance_mode"] == "true",
-		"maintenance_message":      cfg["maintenance_message"],
-		"force_update_min_version": cfg["force_update_min_version"],
-		"feature_cards_enabled":    cfg["feature_cards_enabled"] == "true",
-		"feature_zaincash_enabled": cfg["feature_zaincash_enabled"] == "true",
-		"download_url":             cfg["download_url"],
-		"r2_configured":            h.Backups != nil && h.Backups.IsConfigured(),
-	})
+	return cfg
+}
+
+func parseBool(v string) bool {
+	return strings.EqualFold(strings.TrimSpace(v), "true")
+}
+
+func parseIntDefault(v string, fallback int) int {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil {
+		return fallback
+	}
+	return n
+}
+
+func (h *Handler) buildStructuredConfig(cfg map[string]string) fiber.Map {
+	bundles := defaultSimBundles()
+	if raw := strings.TrimSpace(cfg["sim_bundles_json"]); raw != "" {
+		var parsed map[string][]SimBundlePreset
+		if err := json.Unmarshal([]byte(raw), &parsed); err == nil && len(parsed) > 0 {
+			for k, v := range parsed {
+				if len(v) > 0 {
+					bundles[k] = v
+				}
+			}
+		}
+	}
+
+	trialDays := parseIntDefault(cfg["billing_free_trial_days"], 7)
+	if trialDays < 0 || trialDays > 365 {
+		trialDays = 7
+	}
+	defMonths := parseIntDefault(cfg["debts_default_months"], 6)
+	if defMonths <= 0 || defMonths > 60 {
+		defMonths = 6
+	}
+	roundStep := parseIntDefault(cfg["debts_round_installment_step"], 250)
+	if roundStep <= 0 {
+		roundStep = 250
+	}
+
+	return fiber.Map{
+		"carriers": fiber.Map{
+			"zain":     parseBool(cfg["carrier_zain"]),
+			"asiacell": parseBool(cfg["carrier_asiacell"]),
+			"korek":    parseBool(cfg["carrier_korek"]),
+		},
+		"modules": fiber.Map{
+			"sims":               parseBool(cfg["module_sims"]),
+			"cards":              parseBool(cfg["module_cards"]) && parseBool(cfg["feature_cards_enabled"]),
+			"ledger":             parseBool(cfg["module_ledger"]),
+			"debts":              parseBool(cfg["module_debts"]),
+			"expenses":           parseBool(cfg["module_expenses"]),
+			"printer":            parseBool(cfg["module_printer"]),
+			"barcode_scanner":    parseBool(cfg["module_barcode_scanner"]),
+			"whatsapp_reminders": parseBool(cfg["module_whatsapp_reminders"]),
+		},
+		"billing": fiber.Map{
+			"zaincash_enabled":         parseBool(cfg["billing_zaincash_enabled"]) && parseBool(cfg["feature_zaincash_enabled"]),
+			"wallet_topup_enabled":     parseBool(cfg["billing_wallet_topup_enabled"]),
+			"activation_codes_enabled": parseBool(cfg["billing_activation_codes_enabled"]),
+			"registration_enabled":     parseBool(cfg["billing_registration_enabled"]),
+			"free_trial_days":          trialDays,
+		},
+		"app": fiber.Map{
+			"maintenance_mode":     parseBool(cfg["maintenance_mode"]),
+			"maintenance_message":  normalizePlainString(cfg["maintenance_message"]),
+			"force_update":         parseBool(cfg["force_update"]),
+			"min_version":          normalizePlainString(cfg["force_update_min_version"]),
+			"support_whatsapp":     normalizePlainString(cfg["support_whatsapp"]),
+			"announcement_enabled": parseBool(cfg["announcement_enabled"]),
+			"announcement_text":    normalizePlainString(cfg["announcement_text"]),
+			"download_url":         normalizePlainString(cfg["download_url"]),
+		},
+		"debts": fiber.Map{
+			"default_months":         defMonths,
+			"round_installment_step": roundStep,
+		},
+		"sim_bundles": bundles,
+	}
+}
+
+// PublicConfig handles GET /api/v2/config/public for live remote control in Flutter.
+func (h *Handler) PublicConfig(c *fiber.Ctx) error {
+	cfg := h.readConfigMap(c)
+	return middleware.OK(c, h.buildStructuredConfig(cfg))
+}
+
+func (h *Handler) GetConfig(c *fiber.Ctx) error {
+	cfg := h.readConfigMap(c)
+	out := h.buildStructuredConfig(cfg)
+	// Preserve flat legacy keys for backward compatibility.
+	out["maintenance_mode"] = parseBool(cfg["maintenance_mode"])
+	out["maintenance_message"] = normalizePlainString(cfg["maintenance_message"])
+	out["force_update_min_version"] = normalizePlainString(cfg["force_update_min_version"])
+	out["feature_cards_enabled"] = parseBool(cfg["module_cards"]) && parseBool(cfg["feature_cards_enabled"])
+	out["feature_zaincash_enabled"] = parseBool(cfg["billing_zaincash_enabled"]) && parseBool(cfg["feature_zaincash_enabled"])
+	out["download_url"] = normalizePlainString(cfg["download_url"])
+	out["r2_configured"] = h.Backups != nil && h.Backups.IsConfigured()
+	return middleware.OK(c, out)
+}
+
+func (h *Handler) saveConfigKey(c *fiber.Ctx, key, value string) error {
+	_, err := h.Pool.Exec(c.Context(),
+		`INSERT INTO platform_config (key, value, updated_at)
+		 VALUES ($1, $2, NOW())
+		 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+		key, value,
+	)
+	return err
 }
 
 func (h *Handler) UpdateConfig(c *fiber.Ctx) error {
@@ -1112,27 +1270,115 @@ func (h *Handler) UpdateConfig(c *fiber.Ctx) error {
 	if err := json.Unmarshal(c.Body(), &body); err != nil {
 		return middleware.Fail(c, fiber.StatusBadRequest, "invalid_json", "بيانات الإعدادات غير صالحة")
 	}
-	allowed := []string{
-		"maintenance_mode",
-		"maintenance_message",
-		"force_update_min_version",
-		"feature_cards_enabled",
-		"feature_zaincash_enabled",
-		"download_url",
+
+	saveNested := func(section string, mapping map[string]string) error {
+		sub, ok := body[section].(map[string]any)
+		if !ok {
+			return nil
+		}
+		for jsonKey, dbKey := range mapping {
+			if raw, exists := sub[jsonKey]; exists {
+				if err := h.saveConfigKey(c, dbKey, normalizePlainString(raw)); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
 	}
-	for _, key := range allowed {
-		if raw, exists := body[key]; exists {
-			clean := normalizePlainString(raw)
-			if _, err := h.Pool.Exec(c.Context(),
-				`INSERT INTO platform_config (key, value, updated_at)
-				 VALUES ($1, $2, NOW())
-				 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-				key, clean,
-			); err != nil {
-				return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ الإعدادات")
+
+	if err := saveNested("carriers", map[string]string{
+		"zain":     "carrier_zain",
+		"asiacell": "carrier_asiacell",
+		"korek":    "carrier_korek",
+	}); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ إعدادات الشركات")
+	}
+
+	if err := saveNested("modules", map[string]string{
+		"sims":               "module_sims",
+		"cards":              "module_cards",
+		"ledger":             "module_ledger",
+		"debts":              "module_debts",
+		"expenses":           "module_expenses",
+		"printer":            "module_printer",
+		"barcode_scanner":    "module_barcode_scanner",
+		"whatsapp_reminders": "module_whatsapp_reminders",
+	}); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ إعدادات الوحدات")
+	}
+	if mods, ok := body["modules"].(map[string]any); ok {
+		if raw, exists := mods["cards"]; exists {
+			_ = h.saveConfigKey(c, "feature_cards_enabled", normalizePlainString(raw))
+		}
+	}
+
+	if err := saveNested("billing", map[string]string{
+		"zaincash_enabled":         "billing_zaincash_enabled",
+		"wallet_topup_enabled":     "billing_wallet_topup_enabled",
+		"activation_codes_enabled": "billing_activation_codes_enabled",
+		"registration_enabled":     "billing_registration_enabled",
+		"free_trial_days":          "billing_free_trial_days",
+	}); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ إعدادات الفوترة")
+	}
+	if bill, ok := body["billing"].(map[string]any); ok {
+		if raw, exists := bill["zaincash_enabled"]; exists {
+			_ = h.saveConfigKey(c, "feature_zaincash_enabled", normalizePlainString(raw))
+		}
+	}
+
+	if err := saveNested("app", map[string]string{
+		"maintenance_mode":     "maintenance_mode",
+		"maintenance_message":  "maintenance_message",
+		"force_update":         "force_update",
+		"min_version":          "force_update_min_version",
+		"support_whatsapp":     "support_whatsapp",
+		"announcement_enabled": "announcement_enabled",
+		"announcement_text":    "announcement_text",
+		"download_url":         "download_url",
+	}); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ إعدادات التطبيق")
+	}
+
+	if err := saveNested("debts", map[string]string{
+		"default_months":         "debts_default_months",
+		"round_installment_step": "debts_round_installment_step",
+	}); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ إعدادات الأقساط")
+	}
+
+	if rawBundles, exists := body["sim_bundles"]; exists && rawBundles != nil {
+		if b, err := json.Marshal(rawBundles); err == nil {
+			if err := h.saveConfigKey(c, "sim_bundles_json", string(b)); err != nil {
+				return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ باقات الخطوط")
 			}
 		}
 	}
+
+	// Support top-level legacy keys cleanly (never storing [object Object]).
+	legacy := map[string]string{
+		"maintenance_mode":         "maintenance_mode",
+		"maintenance_message":      "maintenance_message",
+		"force_update_min_version": "force_update_min_version",
+		"feature_cards_enabled":    "feature_cards_enabled",
+		"feature_zaincash_enabled": "feature_zaincash_enabled",
+		"download_url":             "download_url",
+	}
+	for jsonKey, dbKey := range legacy {
+		if raw, exists := body[jsonKey]; exists {
+			clean := normalizePlainString(raw)
+			if err := h.saveConfigKey(c, dbKey, clean); err != nil {
+				return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حفظ الإعدادات")
+			}
+			if jsonKey == "feature_cards_enabled" {
+				_ = h.saveConfigKey(c, "module_cards", clean)
+			}
+			if jsonKey == "feature_zaincash_enabled" {
+				_ = h.saveConfigKey(c, "billing_zaincash_enabled", clean)
+			}
+		}
+	}
+
 	return h.GetConfig(c)
 }
 

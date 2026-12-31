@@ -772,120 +772,330 @@ export default function ConsolePage() {
     </div>
   );
 
-  const renderSettings = () => (
-    <SkeletonHandoff loading={loading || !cfg} height={240}>
-      {cfg && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <div className="hairline-card" style={{ padding: 20 }}>
-            <h3 style={{ margin: '0 0 16px', fontSize: 15.5, fontWeight: 800 }}>خصائص النظام</h3>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 640 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>وضع الصيانة</span>
-                <SquashToggle
-                  checked={Boolean(cfg.maintenance_mode)}
-                  label="وضع الصيانة"
-                  onChange={(v) => setCfg({ ...cfg, maintenance_mode: v })}
-                />
+  const updateCfgSection = (
+    section: 'carriers' | 'modules' | 'billing' | 'app' | 'debts',
+    key: string,
+    value: any,
+  ) => {
+    setCfg((prev: any) => {
+      const safePrev = prev || {};
+      const sub = safePrev[section] && typeof safePrev[section] === 'object' ? safePrev[section] : {};
+      return {
+        ...safePrev,
+        [section]: {
+          ...sub,
+          [key]: value,
+        },
+      };
+    });
+  };
+
+  const safeText = (val: any): string => {
+    if (typeof val === 'string') return val;
+    if (val && typeof val === 'object') {
+      return String(val.message || val.text || val.value || '');
+    }
+    if (val === null || val === undefined) return '';
+    return String(val);
+  };
+
+  const renderSettings = () => {
+    const carriers = cfg?.carriers && typeof cfg.carriers === 'object'
+      ? cfg.carriers
+      : { zain: true, asiacell: false, korek: false };
+    const modules = cfg?.modules && typeof cfg.modules === 'object'
+      ? cfg.modules
+      : {
+          sims: true,
+          cards: true,
+          ledger: true,
+          debts: true,
+          expenses: true,
+          printer: true,
+          barcode_scanner: true,
+          whatsapp_reminders: true,
+        };
+    const billing = cfg?.billing && typeof cfg.billing === 'object'
+      ? cfg.billing
+      : {
+          zaincash_enabled: true,
+          wallet_topup_enabled: true,
+          activation_codes_enabled: true,
+          registration_enabled: true,
+          free_trial_days: 7,
+        };
+    const app = cfg?.app && typeof cfg.app === 'object'
+      ? cfg.app
+      : {
+          maintenance_mode: Boolean(cfg?.maintenance_mode),
+          maintenance_message: safeText(cfg?.maintenance_message),
+          force_update: false,
+          min_version: safeText(cfg?.force_update_min_version || '2.0.0'),
+          support_whatsapp: '+9647874500747',
+          announcement_enabled: false,
+          announcement_text: '',
+          download_url: safeText(cfg?.download_url),
+        };
+    const debtsCfg = cfg?.debts && typeof cfg.debts === 'object'
+      ? cfg.debts
+      : { default_months: 6, round_installment_step: 250 };
+
+    const toggleRow = (label: string, hint: string, checked: boolean, onChange: (v: boolean) => void) => (
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: 12,
+          padding: '10px 0',
+          borderBottom: '1px solid var(--hairline)',
+        }}
+      >
+        <div>
+          <div style={{ fontWeight: 700, fontSize: 14 }}>{label}</div>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>{hint}</div>
+        </div>
+        <SquashToggle checked={checked} label={label} onChange={onChange} />
+      </div>
+    );
+
+    const handleSaveAllConfig = async () => {
+      setSaveState('loading');
+      try {
+        const payload = {
+          carriers: {
+            zain: Boolean(carriers.zain),
+            asiacell: Boolean(carriers.asiacell),
+            korek: Boolean(carriers.korek),
+          },
+          modules: {
+            sims: Boolean(modules.sims),
+            cards: Boolean(modules.cards),
+            ledger: Boolean(modules.ledger),
+            debts: Boolean(modules.debts),
+            expenses: Boolean(modules.expenses),
+            printer: Boolean(modules.printer),
+            barcode_scanner: Boolean(modules.barcode_scanner),
+            whatsapp_reminders: Boolean(modules.whatsapp_reminders),
+          },
+          billing: {
+            zaincash_enabled: Boolean(billing.zaincash_enabled),
+            wallet_topup_enabled: Boolean(billing.wallet_topup_enabled),
+            activation_codes_enabled: Boolean(billing.activation_codes_enabled),
+            registration_enabled: Boolean(billing.registration_enabled),
+            free_trial_days: Math.max(0, Number(billing.free_trial_days) || 0),
+          },
+          app: {
+            maintenance_mode: Boolean(app.maintenance_mode),
+            maintenance_message: safeText(app.maintenance_message),
+            force_update: Boolean(app.force_update),
+            min_version: safeText(app.min_version || '2.0.0'),
+            download_url: safeText(app.download_url),
+            support_whatsapp: safeText(app.support_whatsapp),
+            announcement_enabled: Boolean(app.announcement_enabled),
+            announcement_text: safeText(app.announcement_text),
+          },
+          debts: {
+            default_months: Math.max(1, Number(debtsCfg.default_months) || 6),
+            round_installment_step: Math.max(1, Number(debtsCfg.round_installment_step) || 250),
+          },
+        };
+        const updated = await apiRequest('/api/v2/admin/config', {
+          method: 'PUT',
+          body: JSON.stringify(payload),
+        });
+        setCfg(updated);
+        setSaveState('success');
+        showToast('تم حفظ جميع إعدادات المنصة بنجاح');
+        setTimeout(() => setSaveState('idle'), 1400);
+      } catch (err: any) {
+        setSaveState('idle');
+        showToast(err?.message || 'تعذر حفظ الإعدادات', true);
+      }
+    };
+
+    return (
+      <SkeletonHandoff loading={loading || !cfg} height={280}>
+        {cfg && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            {/* 1. شركات الخطوط المفعّلة */}
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: 15.5, fontWeight: 800 }}>شركات الخطوط المفعّلة</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 12.5, color: 'var(--text-muted)' }}>
+                يتم إخفاء الشركات المعطّلة تلقائياً داخل التطبيق دون الحاجة لتحديث الإصدار.
+              </p>
+              <div style={{ maxWidth: 680 }}>
+                {toggleRow('زين العراق', 'الشركة الافتراضية المفعّلة داخل شاشة الخطوط والمخزون', Boolean(carriers.zain), (v) => updateCfgSection('carriers', 'zain', v))}
+                {toggleRow('آسياسيل', 'إظهار أو إخفاء خطوط وباقات آسياسيل (مخفي افتراضياً)', Boolean(carriers.asiacell), (v) => updateCfgSection('carriers', 'asiacell', v))}
+                {toggleRow('كورك', 'إظهار أو إخفاء خطوط وباقات كورك (مخفي افتراضياً)', Boolean(carriers.korek), (v) => updateCfgSection('carriers', 'korek', v))}
               </div>
-              <div>
-                <label className="field-label">رسالة الصيانة</label>
-                <input
-                  className="input"
-                  value={typeof cfg.maintenance_message === 'string' ? cfg.maintenance_message : ''}
-                  onChange={(e) => setCfg({ ...cfg, maintenance_message: e.target.value })}
-                  placeholder="النظام تحت الصيانة الدورية..."
-                />
+            </div>
+
+            {/* 2. وحدات وتبويبات التطبيق */}
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: 15.5, fontWeight: 800 }}>وحدات وتبويبات التطبيق</h3>
+              <p style={{ margin: '0 0 10px', fontSize: 12.5, color: 'var(--text-muted)' }}>
+                تحكم فوري في التبويبات والأدوات الظاهرة للتجار داخل التطبيق.
+              </p>
+              <div style={{ maxWidth: 680 }}>
+                {toggleRow('الخطوط', 'تبويب بيع الشرائح وحاسبة الربح', Boolean(modules.sims), (v) => updateCfgSection('modules', 'sims', v))}
+                {toggleRow('البطاقات', 'تبويب البطاقات الرقمية المشفّرة', Boolean(modules.cards), (v) => updateCfgSection('modules', 'cards', v))}
+                {toggleRow('السجل', 'تبويب سجل المبيعات والمخزون', Boolean(modules.ledger), (v) => updateCfgSection('modules', 'ledger', v))}
+                {toggleRow('الأقساط', 'تبويب الديون والأقساط الشهرية', Boolean(modules.debts), (v) => updateCfgSection('modules', 'debts', v))}
+                {toggleRow('المصاريف', 'إدارة المصاريف اليومية وحساب صافي الربح', Boolean(modules.expenses), (v) => updateCfgSection('modules', 'expenses', v))}
+                {toggleRow('الطابعة الحرارية', 'إعدادات الطابعة الحرارية وطباعة الوصولات', Boolean(modules.printer), (v) => updateCfgSection('modules', 'printer', v))}
+                {toggleRow('ماسح الباركود', 'زر الكاميرا لمسح أرقام الشرائح (ICCID)', Boolean(modules.barcode_scanner), (v) => updateCfgSection('modules', 'barcode_scanner', v))}
+                {toggleRow('تذكير واتساب', 'زر إرسال تذكير الدفع عبر واتساب للعملاء', Boolean(modules.whatsapp_reminders), (v) => updateCfgSection('modules', 'whatsapp_reminders', v))}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>تفعيل قسم البطاقات الرقمية</span>
-                <SquashToggle
-                  checked={Boolean(cfg.feature_cards_enabled)}
-                  label="تفعيل قسم البطاقات"
-                  onChange={(v) => setCfg({ ...cfg, feature_cards_enabled: v })}
-                />
+            </div>
+
+            {/* 3. الدفع والاشتراكات والتسجيل */}
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 6px', fontSize: 15.5, fontWeight: 800 }}>الدفع والاشتراكات والتسجيل</h3>
+              <div style={{ maxWidth: 680 }}>
+                {toggleRow('الدفع عبر زين كاش', 'تفعيل بوابة الدفع الإلكتروني زين كاش', Boolean(billing.zaincash_enabled), (v) => updateCfgSection('billing', 'zaincash_enabled', v))}
+                {toggleRow('شحن المحفظة', 'السماح للتجار بتغذية رصيد المحفظة', Boolean(billing.wallet_topup_enabled), (v) => updateCfgSection('billing', 'wallet_topup_enabled', v))}
+                {toggleRow('أكواد التفعيل', 'تفعيل شحن الاشتراكات بواسطة أكواد التفعيل', Boolean(billing.activation_codes_enabled), (v) => updateCfgSection('billing', 'activation_codes_enabled', v))}
+                {toggleRow('فتح التسجيل الجديد', 'إظهار زر إنشاء حساب جديد في شاشة الدخول', Boolean(billing.registration_enabled), (v) => updateCfgSection('billing', 'registration_enabled', v))}
+                <div style={{ marginTop: 14, maxWidth: 260 }}>
+                  <label className="field-label">أيام التجربة المجانية</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    className="input ltr-field tabular"
+                    value={billing.free_trial_days ?? 7}
+                    onChange={(e) => updateCfgSection('billing', 'free_trial_days', Number(e.target.value))}
+                  />
+                </div>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <span style={{ fontWeight: 700, fontSize: 14 }}>تفعيل بوابة زين كاش</span>
-                <SquashToggle
-                  checked={Boolean(cfg.feature_zaincash_enabled)}
-                  label="تفعيل بوابة زين كاش"
-                  onChange={(v) => setCfg({ ...cfg, feature_zaincash_enabled: v })}
-                />
+            </div>
+
+            {/* 4. التحكم بالتطبيق والصيانة */}
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 12px', fontSize: 15.5, fontWeight: 800 }}>التحكم بالتطبيق والصيانة</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14, maxWidth: 680 }}>
+                {toggleRow('وضع الصيانة', 'إيقاف التطبيق مؤقتاً وعرض رسالة الصيانة للمستخدمين', Boolean(app.maintenance_mode), (v) => updateCfgSection('app', 'maintenance_mode', v))}
+                <div>
+                  <label className="field-label">رسالة الصيانة</label>
+                  <input
+                    className="input"
+                    value={safeText(app.maintenance_message)}
+                    onChange={(e) => updateCfgSection('app', 'maintenance_message', e.target.value)}
+                    placeholder="النظام تحت الصيانة الدورية..."
+                  />
+                </div>
+                {toggleRow('التحديث الإجباري', 'منع الإصدارات الأقدم من العمل حتى يتم التحديث', Boolean(app.force_update), (v) => updateCfgSection('app', 'force_update', v))}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                  <div>
+                    <label className="field-label">أقل إصدار مطلوب</label>
+                    <input
+                      className="input ltr-field tabular"
+                      value={safeText(app.min_version)}
+                      onChange={(e) => updateCfgSection('app', 'min_version', e.target.value)}
+                      placeholder="2.0.0"
+                    />
+                  </div>
+                  <div>
+                    <label className="field-label">رقم واتساب الدعم</label>
+                    <input
+                      className="input ltr-field tabular"
+                      value={safeText(app.support_whatsapp)}
+                      onChange={(e) => updateCfgSection('app', 'support_whatsapp', e.target.value)}
+                      placeholder="+9647874500747"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="field-label">رابط التحميل المباشر</label>
+                  <input
+                    className="input ltr-field"
+                    value={safeText(app.download_url)}
+                    onChange={(e) => updateCfgSection('app', 'download_url', e.target.value)}
+                    placeholder="https://v.urukiq.com/download"
+                  />
+                </div>
+                {toggleRow('شريط التنبيه المباشر داخل التطبيق', 'عرض تنبيه أعلى الشاشة لجميع المشتركين', Boolean(app.announcement_enabled), (v) => updateCfgSection('app', 'announcement_enabled', v))}
+                <div>
+                  <label className="field-label">نص التنبيه المباشر</label>
+                  <input
+                    className="input"
+                    value={safeText(app.announcement_text)}
+                    onChange={(e) => updateCfgSection('app', 'announcement_text', e.target.value)}
+                    placeholder="تحديث جديد متاح الآن بمزايا إضافية..."
+                  />
+                </div>
               </div>
-              <div>
-                <label className="field-label">الحد الأدنى للإصدار الإجباري</label>
-                <input
-                  className="input ltr-field tabular"
-                  value={cfg.force_update_min_version || ''}
-                  onChange={(e) => setCfg({ ...cfg, force_update_min_version: e.target.value })}
-                />
+            </div>
+
+            {/* 5. إعدادات الأقساط والنسخ الاحتياطي السحابي */}
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <h3 style={{ margin: '0 0 12px', fontSize: 15.5, fontWeight: 800 }}>إعدادات الأقساط</h3>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, maxWidth: 520, marginBottom: 18 }}>
+                <div>
+                  <label className="field-label">عدد الأشهر الافتراضي للأقساط</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={60}
+                    className="input ltr-field tabular"
+                    value={debtsCfg.default_months ?? 6}
+                    onChange={(e) => updateCfgSection('debts', 'default_months', Number(e.target.value))}
+                  />
+                </div>
+                <div>
+                  <label className="field-label">خطوة تقريب القسط (د.ع)</label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={10000}
+                    className="input ltr-field tabular"
+                    value={debtsCfg.round_installment_step ?? 250}
+                    onChange={(e) => updateCfgSection('debts', 'round_installment_step', Number(e.target.value))}
+                  />
+                </div>
               </div>
-              <div>
-                <label className="field-label">رابط التحميل المباشر</label>
-                <input
-                  className="input ltr-field"
-                  value={cfg.download_url || ''}
-                  onChange={(e) => setCfg({ ...cfg, download_url: e.target.value })}
-                />
-              </div>
-              <div>
+              <ProgressMorphButton
+                label="حفظ جميع الإعدادات"
+                successLabel="تم الحفظ بنجاح"
+                state={saveState}
+                onClick={handleSaveAllConfig}
+              />
+            </div>
+
+            <div className="hairline-card" style={{ padding: 20 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div>
+                  <h3 style={{ margin: '0 0 4px', fontSize: 15.5, fontWeight: 800 }}>النسخ الاحتياطي الليلي R2</h3>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
+                    حالة الربط السحابي: {backupsInfo?.configured ? 'متصل وجاهز (حفظ لمدة 30 يوماً)' : 'غير مهيأ في متغيرات البيئة'}
+                  </p>
+                </div>
                 <ProgressMorphButton
-                  label="حفظ الخصائص"
-                  successLabel="تم الحفظ بنجاح"
-                  state={saveState}
+                  label="تشغيل نسخة الآن"
+                  successLabel="تم الرفع"
+                  icon={<CloudUpload size={16} />}
+                  state={backupState}
                   onClick={async () => {
-                    setSaveState('loading');
+                    setBackupState('loading');
                     try {
-                      const updated = await apiRequest('/api/v2/admin/config', {
-                        method: 'PUT',
-                        body: JSON.stringify(cfg),
-                      });
-                      setCfg(updated);
-                      setSaveState('success');
-                      showToast('تم حفظ خصائص النظام بنجاح');
-                      setTimeout(() => setSaveState('idle'), 1400);
+                      await apiRequest('/api/v2/admin/backups/run-nightly', { method: 'POST' });
+                      setBackupState('success');
+                      showToast('تم رفع النسخة الاحتياطية بنجاح');
+                      setTimeout(() => setBackupState('idle'), 1600);
                     } catch (err: any) {
-                      setSaveState('idle');
-                      showToast(err?.message || 'تعذر الحفظ', true);
+                      setBackupState('idle');
+                      showToast(err?.message || 'تعذر تشغيل النسخة', true);
                     }
                   }}
                 />
               </div>
             </div>
           </div>
-
-          <div className="hairline-card" style={{ padding: 20 }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <div>
-                <h3 style={{ margin: '0 0 4px', fontSize: 15.5, fontWeight: 800 }}>النسخ الاحتياطي الليلي التلقائي</h3>
-                <p style={{ margin: 0, fontSize: 13, color: 'var(--text-muted)' }}>
-                  حالة الربط السحابي: {backupsInfo?.configured ? 'متصل وجاهز (حفظ لمدة 30 يوماً)' : 'غير مهيأ في متغيرات البيئة'}
-                </p>
-              </div>
-              <ProgressMorphButton
-                label="تشغيل نسخة الآن"
-                successLabel="تم الرفع"
-                icon={<CloudUpload size={16} />}
-                state={backupState}
-                onClick={async () => {
-                  setBackupState('loading');
-                  try {
-                    await apiRequest('/api/v2/admin/backups/run-nightly', { method: 'POST' });
-                    setBackupState('success');
-                    showToast('تم رفع النسخة الاحتياطية بنجاح');
-                    setTimeout(() => setBackupState('idle'), 1600);
-                  } catch (err: any) {
-                    setBackupState('idle');
-                    showToast(err?.message || 'تعذر تشغيل النسخة', true);
-                  }
-                }}
-              />
-            </div>
-          </div>
-        </div>
-      )}
-    </SkeletonHandoff>
-  );
+        )}
+      </SkeletonHandoff>
+    );
+  };
 
   return (
     <div className="console-layout">

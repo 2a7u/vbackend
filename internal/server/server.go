@@ -104,6 +104,7 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	// Public Phase 3 & Phase 4 endpoints
 	v2.Get("/subscriptions/plans", subsH.ListPlans)
 	v2.Get("/app-release", adminH.AppRelease)
+	v2.Get("/config/public", adminH.PublicConfig)
 	v2.Post("/payments/zaincash/webhook", zcH.Webhook)
 	v2.Get("/payments/zaincash/redirect", zcH.Redirect)
 	v2.Post("/payments/zaincash/simulator", zcH.Simulator)
