@@ -1,26 +1,130 @@
     // =========================================================================
-    // FINTECH TAB 7: DOUBLE-ENTRY LEDGER & INTEGRITY
+    // TAB 4: WALLET, ZAINCASH, LEDGER & AGENT CREDIT LIMITS
     // =========================================================================
-    async function loadLedgerEntries() {
-      const tbody = document.getElementById('ledger-table-body');
+    async function loadWalletTab() {
+      if (!allUsers.length) await loadUsers();
+      populateStatementUsers();
+      await Promise.all([
+        loadZainCashTransactions(),
+        loadIntegritySummary(),
+        loadLedgerEntries(),
+        loadAgentDebts()
+      ]);
+    }
+
+    async function openQuickWalletAdjust() {
+      if (!allUsers.length) await loadUsers();
+      const wrap = document.getElementById('wallet-adjust-user-select-wrap');
+      const sel = document.getElementById('wallet-adjust-user-select');
+      if (wrap && sel) {
+        sel.innerHTML = allUsers.map(u => `<option value="${u.id}">${escapeHtml(u.store_name || u.full_name || u.email)} (${formatIQD(u.wallet_balance || 0)})</option>`).join('');
+        wrap.classList.remove('hidden');
+        if (allUsers.length > 0) onWalletSelectUser(allUsers[0].id);
+      }
+      openModal('modal-wallet-adjust');
+    }
+
+    function onWalletSelectUser(uid) {
+      const u = allUsers.find(x => String(x.id) === String(uid));
+      if (!u) return;
+      document.getElementById('wallet-adjust-user-id').value = u.id;
+      document.getElementById('wallet-adjust-user-name').innerText = (u.store_name || u.full_name || u.email) + ' (' + u.email + ')';
+      document.getElementById('wallet-adjust-current-balance').innerText = 'الرصيد الحالي: ' + formatIQD(u.wallet_balance || 0);
+    }
+
+    function openWalletAdjustModal(userId) {
+      const wrap = document.getElementById('wallet-adjust-user-select-wrap');
+      if (wrap) wrap.classList.add('hidden');
+      const u = allUsers.find(x => x.id === userId);
+      if (!u) return;
+      document.getElementById('wallet-adjust-user-id').value = u.id;
+      document.getElementById('wallet-adjust-user-name').innerText = (u.store_name || u.full_name) + ' (' + u.email + ')';
+      document.getElementById('wallet-adjust-current-balance').innerText = 'الرصيد الحالي: ' + formatIQD(u.wallet_balance || 0);
+      document.getElementById('wallet-adjust-amount').value = '';
+      document.getElementById('wallet-adjust-notes').value = '';
+      openModal('modal-wallet-adjust');
+    }
+
+    async function handleWalletAdjustment(e) {
+      e.preventDefault();
+      const userId = document.getElementById('wallet-adjust-user-id').value;
+      const type = document.getElementById('wallet-adjust-type').value;
+      const amount = parseInt(document.getElementById('wallet-adjust-amount').value, 10);
+      const notes = document.getElementById('wallet-adjust-notes').value.trim();
+
       try {
-        const res = await apiFetch('/api/admin/fintech/ledger');
+        const res = await apiFetch('/api/admin/users/' + userId + '/wallet', {
+          method: 'POST',
+          body: JSON.stringify({ type, amount, notes })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'فشل تعديل الرصيد');
+
+        closeModal('modal-wallet-adjust');
+        showToast('تم تنفيذ القيد المالي بنجاح');
+        await loadUsers();
+        if (currentTab === 'wallet') loadWalletTab();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    }
+
+    async function loadZainCashTransactions() {
+      const tbody = document.getElementById('zaincash-table-body');
+      if (!tbody) return;
+      try {
+        const res = await apiFetch('/api/admin/zaincash-transactions');
         const data = await res.json();
         if (res.ok && Array.isArray(data)) {
           if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات محاسبية في السجل المالي</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات زين كاش مسجلة</td></tr>';
             return;
           }
-          tbody.innerHTML = data.map(entry => `
+          tbody.innerHTML = data.map(tx => {
+            const purposeBadge = tx.purpose === 'subscription'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/20 text-slate-900">تفعيل باقة</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">شحن محفظة</span>';
+            const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/55 text-[#1FA396]' : 'bg-[#FFBF69]/20 text-slate-700';
+            return `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-3 font-mono font-bold text-slate-600">#${tx.id}</td>
+                <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</td>
+                <td class="py-3 px-3">${purposeBadge}</td>
+                <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(tx.amount)}</td>
+                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${statusColor}">${escapeHtml(tx.status)}</span></td>
+                <td class="py-3 px-3 font-mono text-[11px] text-slate-500">${escapeHtml(tx.transaction_id || tx.order_id || '—')}</td>
+                <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(tx.created_at)}</td>
+              </tr>
+            `;
+          }).join('');
+        }
+      } catch (err) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل حركات زين كاش</td></tr>';
+      }
+    }
+
+    async function loadLedgerEntries() {
+      const tbody = document.getElementById('ledger-table-body');
+      if (!tbody) return;
+      try {
+        const res = await apiFetch('/api/admin/fintech/ledger');
+        const data = await res.json();
+        const entries = Array.isArray(data) ? data : (data && Array.isArray(data.entries) ? data.entries : null);
+        if (res.ok && entries) {
+          if (entries.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات في السجل المالي</td></tr>';
+            return;
+          }
+          tbody.innerHTML = entries.map(entry => `
             <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold text-slate-600">#${entry.id} <span class="text-[10px] text-slate-400 block">${entry.tx_id}</span></td>
+              <td class="py-3 px-3 font-mono font-bold text-slate-600">#${entry.id}<span class="text-[10px] text-slate-400 block">${escapeHtml(entry.tx_id || '')}</span></td>
               <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</td>
               <td class="py-3 px-3 font-black text-rose-600">${entry.debit > 0 ? formatIQD(entry.debit) : '—'}</td>
-              <td class="py-3 px-3 font-black text-emerald-600">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
+              <td class="py-3 px-3 font-black text-[#1FA396]">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
               <td class="py-3 px-3 font-black text-slate-800">${formatIQD(entry.balance_after)}</td>
-              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-blue-50 text-brand">${escapeHtml(entry.ref_type)}</span></td>
+              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">${escapeHtml(entry.ref_type)}</span></td>
               <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(entry.created_at)}</td>
-              <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" title="${entry.hash}">${entry.hash ? entry.hash.substring(0, 16) + '...' : '—'}</td>
+              <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" title="${escapeHtml(entry.hash || '')}">${entry.hash ? escapeHtml(entry.hash.substring(0, 16)) + '...' : '—'}</td>
             </tr>
           `).join('');
         }
@@ -36,208 +140,53 @@
         const card = document.getElementById('integrity-status-card');
         const title = document.getElementById('integrity-status-title');
         const desc = document.getElementById('integrity-status-desc');
-        document.getElementById('integrity-last-checked').innerText = new Date().toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+        const checked = document.getElementById('integrity-last-checked');
+        if (checked) checked.innerText = new Date().toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+        if (!card || !title || !desc) return;
 
         if (res.ok && Array.isArray(alerts) && alerts.length > 0) {
           card.className = 'p-4 rounded-3xl bg-rose-50 border border-rose-200 flex flex-col md:flex-row md:items-center justify-between gap-4';
           title.className = 'font-black text-sm text-rose-900';
-          title.innerText = 'تنبيه جنائي: تم رصد عدم تطابق في سلاسل السجل المالي!';
+          title.innerText = 'تنبيه: تم رصد ' + alerts.length + ' عدم تطابق في السجل المالي!';
           desc.className = 'text-xs text-rose-700 mt-0.5';
-          desc.innerText = 'يوجد ' + alerts.length + ' تنبيهات جنائية بخصوص سلامة الأرصدة أو سلاسل الهاش. يرجى مراجعة سجل الحركات فوراً.';
+          desc.innerText = 'يرجى مراجعة القيود وتشغيل المطابقة الفورية.';
         } else {
-          card.className = 'p-4 rounded-3xl bg-emerald-50/80 border border-emerald-200 flex flex-col md:flex-row md:items-center justify-between gap-4';
-          title.className = 'font-black text-sm text-emerald-900';
+          card.className = 'p-4 rounded-3xl bg-[#CBF3F0]/50 border border-[#2EC4B6]/40 flex flex-col md:flex-row md:items-center justify-between gap-4';
+          title.className = 'font-black text-sm text-slate-900';
           title.innerText = 'سلاسل السجل المالي سليمة 100% ومطابقة محاسبياً';
-          desc.className = 'text-xs text-emerald-700 mt-0.5';
-          desc.innerText = 'تم التحقق من كافة القيود، وتطابق الأرصدة التراكمية، ولا توجد أي انقطاعات أو تلاعب بقواعد البيانات.';
+          desc.className = 'text-xs text-[#0F766E] mt-0.5';
+          desc.innerText = 'جميع القيود والأرصدة التراكمية متطابقة.';
         }
       } catch (e) {
-        console.error('Integrity summary err:', e);
+        console.error('Integrity check error:', e);
       }
     }
 
     async function triggerIntegrityCheck() {
       const btn = document.getElementById('btn-verify-integrity');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>جاري الفحص الجنائي...</span>';
+      if (btn) btn.disabled = true;
       try {
         const res = await apiFetch('/api/admin/fintech/integrity/verify', { method: 'POST' });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل تشغيل الفحص الجنائي');
-        showToast(data.message || 'تم اكتمال الفحص الجنائي لسلاسل الهاش بنجاح');
+        if (!res.ok) throw new Error(data.error || 'فشل الفحص');
+        showToast(data.message || 'اكتمل فحص سلاسل السجل المالي بنجاح');
         loadIntegritySummary();
       } catch (err) {
         showToast(err.message, 'error');
       } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-fingerprint"></i><span>بدء الفحص الجنائي لسلاسل الهاش</span>';
+        if (btn) btn.disabled = false;
       }
     }
 
-    // =========================================================================
-    // FINTECH TAB 8: FRAUD ENGINE
-    // =========================================================================
-    async function loadFraudData() {
-      // 1. Load Rules
-      try {
-        const res = await apiFetch('/api/admin/fintech/fraud/rules');
-        const rules = await res.json();
-        const container = document.getElementById('fraud-rules-list');
-        if (res.ok && Array.isArray(rules)) {
-          container.innerHTML = rules.map(r => `
-            <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100 flex items-center justify-between">
-              <div>
-                <span class="font-bold text-xs text-slate-800 block">${escapeHtml(r.rule_name_ar)}</span>
-                <span class="text-[10px] text-slate-400 block">${r.threshold_count} أحداث خلال ${r.time_window_seconds} ثانية</span>
-              </div>
-              <input type="checkbox" ${r.is_active ? 'checked' : ''} onchange="toggleFraudRule(${r.id}, this.checked)" class="w-5 h-5 accent-brand cursor-pointer">
-            </div>
-          `).join('');
-        }
-      } catch (e) {
-        console.error('Fraud rules err:', e);
-      }
-
-      // 2. Load Frozen Wallets
-      try {
-        const res = await apiFetch('/api/admin/fintech/fraud/events');
-        const data = await res.json();
-        const tbody = document.getElementById('frozen-wallets-table-body');
-        const badge = document.getElementById('frozen-count-badge');
-        const navBadge = document.getElementById('badge-fraud-alerts');
-
-        if (res.ok && Array.isArray(data)) {
-          const frozen = data.filter(ev => ev.action_taken === 'freeze_wallet' || ev.is_frozen);
-          badge.innerText = frozen.length + ' حساب';
-          if (frozen.length > 0) {
-            navBadge.innerText = frozen.length;
-            navBadge.classList.remove('hidden');
-            tbody.innerHTML = frozen.map(f => `
-              <tr class="hover:bg-slate-50 transition">
-                <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(f.user_email || 'حساب #' + f.user_id)}</td>
-                <td class="py-2.5 px-3 text-rose-600 font-bold">${escapeHtml(f.reason || 'اشتباه احتيالي')}</td>
-                <td class="py-2.5 px-3 text-center">
-                  <button onclick="unfreezeWallet(${f.user_id})" class="px-2.5 py-1 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg text-xs font-bold transition">فك التجميد</button>
-                </td>
-              </tr>
-            `).join('');
-          } else {
-            navBadge.classList.add('hidden');
-            tbody.innerHTML = '<tr><td colspan="3" class="py-6 text-center text-slate-400">لا توجد محافظ مجمدة حالياً</td></tr>';
-          }
-        }
-      } catch (e) {
-        console.error('Frozen wallets err:', e);
-      }
-    }
-
-    async function toggleFraudRule(ruleId, isActive) {
-      try {
-        await apiFetch('/api/admin/fintech/fraud/rules/' + ruleId, {
-          method: 'PUT',
-          body: JSON.stringify({ is_active: isActive })
-        });
-        showToast('تم تحديث حالة قاعدة الحماية');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function unfreezeWallet(userId) {
-      if (!confirm('هل أنت متأكد من فك تجميد هذه المحافظ؟ سيتم السماح للمستخدم باستئناف العمليات المالية.')) return;
-      try {
-        const res = await apiFetch('/api/admin/fintech/wallets/' + userId + '/unfreeze', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل فك التجميد');
-        showToast('تم فك تجميد المحافظ بنجاح');
-        loadFraudData();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    // =========================================================================
-    // FINTECH TAB 9: RECONCILIATION
-    // =========================================================================
-    async function loadReconciliationData() {
-      try {
-        const res = await apiFetch('/api/admin/stats');
-        const data = await res.json();
-        if (res.ok) {
-          const zain = data.zaincash_volume_today || 0;
-          const manual = data.manual_topups_today || 0;
-          const balances = data.total_wallet_balance || 0;
-          document.getElementById('rec-zaincash-total').innerText = formatIQD(zain);
-          document.getElementById('rec-manual-total').innerText = formatIQD(manual);
-          document.getElementById('rec-wallets-total').innerText = formatIQD(balances);
-        }
-      } catch (e) {
-        console.error('Reconciliation data err:', e);
-      }
-    }
-
-    async function loadReconciliationReports() {
-      const tbody = document.getElementById('reconcile-reports-table-body');
-      try {
-        const res = await apiFetch('/api/admin/fintech/reconcile/reports');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data)) {
-          if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 font-bold">لا توجد تقارير تسوية سابقة</td></tr>';
-            return;
-          }
-          tbody.innerHTML = data.map(r => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold text-slate-600">#${r.id}</td>
-              <td class="py-3 px-3 text-slate-800 font-bold">${formatBaghdad(r.period_start)}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(r.actual_received_iqd)}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(r.system_expected_iqd)}</td>
-              <td class="py-3 px-3 font-black ${r.discrepancy_iqd === 0 ? 'text-emerald-600' : 'text-rose-600'}">${formatIQD(r.discrepancy_iqd)}</td>
-              <td class="py-3 px-3">${r.discrepancy_iqd === 0 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600">مطابق تماماً</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600">يوجد فرق</span>'}</td>
-              <td class="py-3 px-3 text-center">
-                <button onclick="exportReconcileCSV(${r.id})" class="p-1.5 text-slate-500 hover:text-brand"><i class="fa-solid fa-download"></i></button>
-              </td>
-            </tr>
-          `).join('');
-        }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل تقارير التسويات</td></tr>';
-      }
-    }
-
-    async function runReconciliationNow() {
-      const btn = document.getElementById('btn-run-reconcile');
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i><span>جاري احتساب التسوية والمطابقة...</span>';
-      try {
-        const res = await apiFetch('/api/admin/fintech/reconcile/run', { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل تشغيل التسوية');
-        showToast('تمت المطابقة المحاسبية وحفظ التقرير بنجاح');
-        loadReconciliationReports();
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '<i class="fa-solid fa-play"></i><span>تشغيل التسويات الآن</span>';
-      }
-    }
-
-    function exportReconcileCSV(reportId) {
-      window.open('/api/admin/fintech/reconcile/reports/' + reportId + '/export?token=' + encodeURIComponent(authToken), '_blank');
-    }
-
-    // =========================================================================
-    // FINTECH TAB 10: AGENT OVERDRAFT & DEBTS
-    // =========================================================================
     async function loadAgentDebts() {
       const tbody = document.getElementById('agent-debts-table-body');
+      if (!tbody) return;
       try {
         const res = await apiFetch('/api/admin/fintech/wallets/debts');
         const data = await res.json();
         if (res.ok && Array.isArray(data)) {
           if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">لا يوجد وكلاء مسجلون حالياً</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400 font-bold">لا توجد حسابات بسقف ائتمان أو مديونية</td></tr>';
             return;
           }
           tbody.innerHTML = data.map(a => {
@@ -246,11 +195,11 @@
             return `
               <tr class="hover:bg-slate-50 transition">
                 <td class="py-3 px-3">
-                  <div class="font-bold text-slate-800">${escapeHtml(a.store_name || a.email)}</div>
+                  <div class="font-bold text-slate-800">${escapeHtml(a.store_name || a.full_name || a.email)}</div>
                   <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(a.email)}</div>
                 </td>
-                <td class="py-3 px-3 font-black ${a.wallet_balance < 0 ? 'text-rose-600' : 'text-emerald-600'}">${formatIQD(a.wallet_balance)}</td>
-                <td class="py-3 px-3 font-black text-blue-600">${formatIQD(a.credit_limit || 0)}</td>
+                <td class="py-3 px-3 font-black ${a.wallet_balance < 0 ? 'text-rose-600' : 'text-[#1FA396]'}">${formatIQD(a.wallet_balance)}</td>
+                <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(a.credit_limit || 0)}</td>
                 <td class="py-3 px-3 font-black text-slate-800">${formatIQD(avail)}</td>
                 <td class="py-3 px-3 font-black text-rose-600">${formatIQD(debt)}</td>
                 <td class="py-3 px-3 text-center">
@@ -261,15 +210,17 @@
           }).join('');
         }
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل مديونية الوكلاء</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-rose-500 font-bold">خطأ في تحميل سقوف الائتمان</td></tr>';
       }
     }
 
     function openSetCreditLimitModal(userId, currentLimit) {
       const select = document.getElementById('credit-limit-user-select');
-      select.innerHTML = allUsers.filter(u => u.role === 'agent' || u.role === 'pos').map(u => `
-        <option value="${u.id}" ${u.id === userId ? 'selected' : ''}>${escapeHtml(u.store_name || u.email)} (${formatIQD(u.wallet_balance || 0)})</option>
-      `).join('');
+      if (select) {
+        select.innerHTML = allUsers.map(u => `
+          <option value="${u.id}" ${u.id === userId ? 'selected' : ''}>${escapeHtml(u.store_name || u.email)} (${formatIQD(u.wallet_balance || 0)})</option>
+        `).join('');
+      }
       document.getElementById('credit-limit-amount').value = currentLimit || 0;
       openModal('modal-set-credit-limit');
     }
@@ -277,69 +228,19 @@
     async function handleSaveCreditLimit(e) {
       e.preventDefault();
       const userId = document.getElementById('credit-limit-user-select').value;
-      const limit = parseInt(document.getElementById('credit-limit-amount').value, 10);
+      const limit = parseInt(document.getElementById('credit-limit-amount').value, 10) || 0;
       try {
         const res = await apiFetch('/api/admin/fintech/wallets/' + userId + '/credit-limit', {
           method: 'POST',
           body: JSON.stringify({ credit_limit: limit })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل تحديث الائتمان');
+        if (!res.ok) throw new Error(data.error || 'فشل تحديث السقف');
         closeModal('modal-set-credit-limit');
-        showToast('تم تحديث الائتمان للوكيل بنجاح');
+        showToast('تم تحديث سقف الائتمان بنجاح');
         loadAgentDebts();
       } catch (err) {
         showToast(err.message, 'error');
-      }
-    }
-
-    // =========================================================================
-    // FINTECH TAB 11: FINANCIAL CLOSES & STATEMENTS
-    // =========================================================================
-    async function loadFinancialCloses() {
-      const tbody = document.getElementById('closes-table-body');
-      try {
-        const res = await apiFetch('/api/admin/fintech/close/history');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data)) {
-          if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 font-bold">لا توجد إغلاقات مالية سابقة</td></tr>';
-            return;
-          }
-          tbody.innerHTML = data.map(c => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold text-slate-600">#${c.id}</td>
-              <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(c.period_type === 'daily' ? 'إغلاق يومي' : 'إغلاق شهري')}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(c.opening_balance)}</td>
-              <td class="py-3 px-3 font-black text-emerald-600">${formatIQD(c.total_credits)}</td>
-              <td class="py-3 px-3 font-black text-rose-600">${formatIQD(c.total_debits)}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(c.closing_balance)}</td>
-              <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" title="${c.seal_hash}">${c.seal_hash ? c.seal_hash.substring(0, 16) + '...' : '—'}</td>
-            </tr>
-          `).join('');
-        }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل الإغلاقات</td></tr>';
-      }
-    }
-
-    async function sealFinancialCloseNow() {
-      if (!confirm('هل أنت متأكد من ختم الإغلاق المالي لليوم؟ بعد الختم لا يمكن تعديل القيود السابقة.')) return;
-      const btn = document.getElementById('btn-seal-close');
-      btn.disabled = true;
-      try {
-        const res = await apiFetch('/api/admin/fintech/close/seal', {
-          method: 'POST',
-          body: JSON.stringify({ period_type: 'daily' })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل ختم الإغلاق المالي');
-        showToast('تم ختم الإغلاق المالي بنجاح وحساب الهاش غير القابل للتعديل');
-        loadFinancialCloses();
-      } catch (err) {
-        showToast(err.message, 'error');
-      } finally {
-        btn.disabled = false;
       }
     }
 
@@ -363,25 +264,23 @@
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'فشل توليد كشف الحساب');
         lastStatementData = data;
+        const u = data.user || data;
+        const stmtName = u.store_name || u.full_name || data.user_name || u.email || data.email || 'مشترك';
+        const stmtBal = u.current_balance !== undefined ? u.current_balance : (data.current_balance || 0);
 
-        document.getElementById('statement-header-info').innerText = 'المشترك: ' + (data.user_name || data.email) + ' | الرصيد الحالي: ' + formatIQD(data.current_balance);
+        document.getElementById('statement-header-info').innerText = 'المشترك: ' + stmtName + ' | الرصيد: ' + formatIQD(stmtBal);
         const body = document.getElementById('statement-content-body');
-        const entries = data.entries || [];
+        const entries = Array.isArray(data.entries) ? data.entries : [];
         body.innerHTML = `
           <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-3 gap-2 text-center">
-            <div><span class="text-slate-400 block text-[10px]">الرصيد الافتتاحي</span><span class="font-black text-slate-800">${formatIQD(data.opening_balance || 0)}</span></div>
-            <div><span class="text-slate-400 block text-[10px]">مجموع الإيداعات</span><span class="font-black text-emerald-600">${formatIQD(data.total_credits || 0)}</span></div>
+            <div><span class="text-slate-400 block text-[10px]">الرصيد الحالي</span><span class="font-black text-slate-800">${formatIQD(stmtBal)}</span></div>
+            <div><span class="text-slate-400 block text-[10px]">مجموع الإيداعات</span><span class="font-black text-[#1FA396]">${formatIQD(data.total_credits || 0)}</span></div>
             <div><span class="text-slate-400 block text-[10px]">مجموع السحوبات</span><span class="font-black text-rose-600">${formatIQD(data.total_debits || 0)}</span></div>
           </div>
           <table class="w-full text-right border-collapse text-[11px] mt-2">
             <thead>
               <tr class="bg-slate-100 border-b border-slate-200 text-slate-600 font-bold">
-                <th class="p-2">رقم القيد</th>
-                <th class="p-2">المدين</th>
-                <th class="p-2">الدائن</th>
-                <th class="p-2">الرصيد بعدها</th>
-                <th class="p-2">المرجع</th>
-                <th class="p-2">التوقيت</th>
+                <th class="p-2">#</th><th class="p-2">المدين</th><th class="p-2">الدائن</th><th class="p-2">الرصيد</th><th class="p-2">المرجع</th><th class="p-2">التوقيت</th>
               </tr>
             </thead>
             <tbody>
@@ -389,7 +288,7 @@
                 <tr class="border-b border-slate-100">
                   <td class="p-2 font-mono">#${e.id}</td>
                   <td class="p-2 font-bold text-rose-600">${e.debit > 0 ? formatIQD(e.debit) : '—'}</td>
-                  <td class="p-2 font-bold text-emerald-600">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
+                  <td class="p-2 font-bold text-[#1FA396]">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
                   <td class="p-2 font-black text-slate-800">${formatIQD(e.balance_after)}</td>
                   <td class="p-2">${escapeHtml(e.ref_type)}</td>
                   <td class="p-2 text-slate-500">${formatBaghdad(e.created_at)}</td>
@@ -406,156 +305,233 @@
 
     function shareStatementWhatsApp() {
       if (!lastStatementData) return;
-      const text = encodeURIComponent('كشف حساب رسمي من منصة VENUS POS للمشترك ' + (lastStatementData.user_name || '') + ' برصيد نهائي: ' + formatIQD(lastStatementData.current_balance));
+      const u = lastStatementData.user || lastStatementData;
+      const name = u.store_name || u.full_name || lastStatementData.user_name || u.email || '';
+      const bal = u.current_balance !== undefined ? u.current_balance : (lastStatementData.current_balance || 0);
+      const text = encodeURIComponent('كشف حساب رسمي من منصة فينوس POS للمشترك ' + name + ' برصيد: ' + formatIQD(bal));
       window.open('https://api.whatsapp.com/send?text=' + text, '_blank');
     }
 
     // =========================================================================
-    // FINTECH TAB 12: PRICING TIERS & HIERARCHY
+    // TAB 5: DIGITAL CARDS CATALOG, TIER PRICING & ENCRYPTED VAULT UPLOAD
     // =========================================================================
-    async function loadPricingData() {
-      const grid = document.getElementById('pricing-tiers-grid');
-      try {
-        const res = await apiFetch('/api/admin/pricing/tiers');
-        const tiers = await res.json();
-        if (res.ok && Array.isArray(tiers)) {
-          grid.innerHTML = tiers.map(t => `
-            <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
-              <div class="flex items-center justify-between">
-                <h4 class="font-black text-sm text-slate-800">${escapeHtml(t.name_ar)}</h4>
-                <span class="text-[10px] font-mono text-slate-400 font-bold">${escapeHtml(t.code)}</span>
-              </div>
-              <p class="text-xs text-slate-400">${escapeHtml(t.description || 'فئة تسعير معتمدة')}</p>
-              <button onclick="openSetTierPriceModal(${t.id})" class="w-full py-2 bg-slate-50 hover:bg-brand hover:text-white text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-tags"></i><span>تسعير منتج لهذه الفئة</span>
-              </button>
-            </div>
-          `).join('');
+    let allDigitalCards = [];
+    let allPriceTiers = [];
 
-          // Update Add/Edit User Tier Select
-          const selects = ['add-user-tier', 'edit-user-tier', 'tier-price-tier-select'];
-          selects.forEach(sId => {
-            const el = document.getElementById(sId);
-            if (el) {
-              el.innerHTML = tiers.map(t => '<option value="' + t.id + '">' + escapeHtml(t.name_ar) + '</option>').join('');
-            }
-          });
+    async function loadDigitalCards() {
+      const grid = document.getElementById('cards-grid');
+      const vBody = document.getElementById('vouchers-table-body');
+      try {
+        const [cardsRes, vouchersRes, tiersRes] = await Promise.all([
+          apiFetch('/api/admin/cards'),
+          apiFetch('/api/admin/vouchers'),
+          apiFetch('/api/admin/pricing/tiers')
+        ]);
+
+        const cards = await cardsRes.json();
+        const vData = await vouchersRes.json();
+        const tiers = await tiersRes.json();
+        const stockMap = (vData && vData.stock) ? vData.stock : {};
+
+        if (tiersRes.ok && Array.isArray(tiers)) {
+          allPriceTiers = tiers;
+          renderPriceTiers(tiers);
         }
-      } catch (e) {
-        console.error('Pricing tiers err:', e);
-      }
 
-      // Overrides
-      const tbody = document.getElementById('subscriber-overrides-table-body');
-      try {
-        const res = await apiFetch('/api/admin/pricing/overrides');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data)) {
-          if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400 font-bold">لا توجد أسعار حصرية لمشتركين</td></tr>';
-            return;
+        if (cardsRes.ok && Array.isArray(cards)) {
+          allDigitalCards = cards;
+          if (cards.length === 0) {
+            grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400 font-bold">لا توجد بطاقات مضافة في الكتالوج</div>';
+          } else {
+            grid.innerHTML = cards.map(c => {
+              const slugKey = (c.category || '').toLowerCase() + '_' + Math.round(c.sell_price || 0);
+              const availCount = stockMap[String(c.id)] || stockMap[slugKey] || stockMap[c.title] || 0;
+              return `
+                <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
+                  <div class="flex items-center justify-between">
+                    <div class="font-black text-sm text-slate-800">${escapeHtml(c.title)}</div>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">${escapeHtml(c.category || 'عام')}</span>
+                  </div>
+                  <div class="p-3 bg-slate-50 rounded-2xl flex items-center justify-between text-xs">
+                    <div><span class="text-slate-400 block text-[10px]">سعر البيع</span><span class="font-black text-[#1FA396]">${formatIQD(c.sell_price)}</span></div>
+                    <div><span class="text-slate-400 block text-[10px]">التكلفة</span><span class="font-black text-slate-600">${formatIQD(c.buy_price)}</span></div>
+                    <div><span class="text-slate-400 block text-[10px]">بالمخزن</span><span class="font-black ${availCount < 5 ? 'text-rose-600' : 'text-brand'}">${availCount}</span></div>
+                  </div>
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <button onclick="openEditCardModal(${c.id})" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold">تعديل</button>
+                    <button onclick="openUploadForCard(${c.id})" class="flex-1 py-1.5 bg-[#CBF3F0]/55 hover:bg-[#CBF3F0] text-[#0F766E] rounded-xl text-[11px] font-bold">رفع أكواد</button>
+                    <button onclick="deleteDigitalCard(${c.id}, '${escapeHtml(c.title)}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                  </div>
+                </div>
+              `;
+            }).join('');
           }
-          tbody.innerHTML = data.map(o => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(o.store_name || o.email)}</td>
-              <td class="py-3 px-3 font-mono font-bold text-slate-700">${escapeHtml(o.product_id)}</td>
-              <td class="py-3 px-3 font-black text-emerald-600">${formatIQD(o.custom_price)}</td>
-              <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(o.updated_at)}</td>
-              <td class="py-3 px-3 text-center">
-                <button onclick="deleteSubscriberOverride(${o.user_id}, '${escapeHtml(o.product_id)}')" class="px-2 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold transition">إلغاء الحصري</button>
-              </td>
-            </tr>
-          `).join('');
+        }
+
+        if (vBody && vData && Array.isArray(vData.items)) {
+          if (vData.items.length === 0) {
+            vBody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">الخزنة المشفرة فارغة حالياً</td></tr>';
+          } else {
+            vBody.innerHTML = vData.items.map(v => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${escapeHtml(v.voucher_id)}</td>
+                <td class="py-2.5 px-3 text-slate-600">${escapeHtml(v.brand_id)}</td>
+                <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${escapeHtml(v.serial_number)}</td>
+                <td class="py-2.5 px-3 text-[11px] font-bold">${formatIQD(v.cost_price)} / <span class="text-[#1FA396]">${formatIQD(v.selling_price)}</span></td>
+                <td class="py-2.5 px-3">${v.is_sold ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">مباع</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">متاح</span>'}</td>
+                <td class="py-2.5 px-3 text-[11px] text-slate-400">${formatBaghdad(v.created_at)}</td>
+              </tr>
+            `).join('');
+          }
         }
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل التخصيصات</td></tr>';
-      }
-
-      // Guard Settings (Stage 1)
-      await loadGuardSettings();
-      // Surge & Rewards & Restock (Stage 4)
-      await loadSurgeConfig();
-      await loadRewardRules();
-      await loadRestockOrders();
-    }
-
-    async function loadGuardSettings() {
-      const tbody = document.getElementById('guard-settings-table-body');
-      if (!tbody) return;
-      try {
-        const res = await apiFetch('/api/admin/guard/settings');
-        const data = await res.json();
-        if (res.ok && Array.isArray(data)) {
-          if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 font-bold">لا توجد قواعد هوامش مسجلة (الافتراضي: منع البيع بأقل من التكلفة فقط)</td></tr>';
-            return;
-          }
-          tbody.innerHTML = data.map(g => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold ${g.item_id === '*' ? 'text-brand' : 'text-slate-800'}">${escapeHtml(g.item_id === '*' ? '* (الهامش العام لجميع المنتجات)' : g.item_id)}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(g.min_margin_iqd || 0)}</td>
-              <td class="py-3 px-3 font-bold text-slate-700">${g.min_margin_pct || 0}%</td>
-              <td class="py-3 px-3">${g.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600">نشط</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">معطل</span>'}</td>
-              <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(g.updated_at)}</td>
-              <td class="py-3 px-3 text-center">
-                <button onclick="deleteGuardSetting('${escapeHtml(g.item_id)}')" class="px-2 py-1 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-lg text-xs font-bold transition">حذف</button>
-              </td>
-            </tr>
-          `).join('');
-        }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل إعدادات الحماية</td></tr>';
+        grid.innerHTML = '<div class="col-span-full py-12 text-center text-rose-500 font-bold">خطأ في تحميل البطاقات</div>';
       }
     }
 
-    function openAddGuardModal() {
-      document.getElementById('guard-item-id').value = '';
-      document.getElementById('guard-margin-iqd').value = '0';
-      document.getElementById('guard-margin-pct').value = '0';
-      document.getElementById('guard-is-active').checked = true;
-      openModal('modal-add-guard');
+    function renderPriceTiers(tiers) {
+      const container = document.getElementById('pricing-tiers-grid');
+      if (!container) return;
+      container.innerHTML = tiers.map(t => `
+        <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <h4 class="font-black text-xs text-slate-800">${escapeHtml(t.name_ar)}</h4>
+            <span class="text-[10px] font-mono text-slate-400 font-bold">${escapeHtml(t.code)}</span>
+          </div>
+          <p class="text-[11px] text-slate-500">${escapeHtml(t.description || 'فئة تسعير معتمدة')}</p>
+          <button onclick="openSetTierPriceModal(${t.id})" class="w-full py-1.5 bg-white border border-slate-200 hover:bg-brand hover:text-white text-slate-700 rounded-xl text-xs font-bold transition">تسعير بطاقة لهذه الفئة</button>
+        </div>
+      `).join('');
     }
 
-    async function submitAddGuardSetting(e) {
+    function openAddCardModal() {
+      document.getElementById('card-edit-id').value = '';
+      document.getElementById('card-modal-title').innerText = 'إضافة بطاقة رقمية جديدة';
+      document.getElementById('card-name').value = '';
+      document.getElementById('card-cost').value = '';
+      document.getElementById('card-price').value = '';
+      document.getElementById('card-category').value = '';
+      document.getElementById('card-active').checked = true;
+      openModal('modal-add-card');
+    }
+
+    function openEditCardModal(id) {
+      const c = allDigitalCards.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('card-edit-id').value = c.id;
+      document.getElementById('card-modal-title').innerText = 'تعديل البطاقة الرقمية';
+      document.getElementById('card-name').value = c.title || '';
+      document.getElementById('card-cost').value = Math.round(c.buy_price || 0);
+      document.getElementById('card-price').value = Math.round(c.sell_price || 0);
+      document.getElementById('card-category').value = c.category || '';
+      document.getElementById('card-active').checked = c.active !== false;
+      openModal('modal-add-card');
+    }
+
+    async function handleSaveDigitalCard(e) {
       e.preventDefault();
+      const editId = document.getElementById('card-edit-id').value;
       const payload = {
-        item_id: document.getElementById('guard-item-id').value.trim(),
-        min_margin_iqd: parseInt(document.getElementById('guard-margin-iqd').value, 10) || 0,
-        min_margin_pct: parseFloat(document.getElementById('guard-margin-pct').value) || 0,
-        is_active: document.getElementById('guard-is-active').checked
+        title: document.getElementById('card-name').value.trim(),
+        buy_price: Number(document.getElementById('card-cost').value) || 0,
+        sell_price: Number(document.getElementById('card-price').value) || 0,
+        category: document.getElementById('card-category').value.trim(),
+        active: document.getElementById('card-active').checked
       };
       try {
-        const res = await apiFetch('/api/admin/guard/settings', {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
+        const url = editId ? ('/api/admin/cards/' + editId) : '/api/admin/cards';
+        const method = editId ? 'PUT' : 'POST';
+        const res = await apiFetch(url, { method, body: JSON.stringify(payload) });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ إعدادات الهامش');
-        closeModal('modal-add-guard');
-        showToast('تم حفظ قاعدة الهامش الأدنى بنجاح');
-        loadGuardSettings();
+        if (!res.ok) throw new Error(data.error || 'فشل حفظ البطاقة');
+        closeModal('modal-add-card');
+        showToast(editId ? 'تم تحديث البطاقة بنجاح' : 'تمت إضافة البطاقة بنجاح');
+        loadDigitalCards();
       } catch (err) {
         showToast(err.message, 'error');
       }
     }
 
-    async function deleteGuardSetting(itemId) {
-      if (!confirm('هل أنت متأكد من حذف قاعدة الهامش الأدنى للصنف: ' + itemId + '؟')) return;
+    async function deleteDigitalCard(id, title) {
+      if (!confirm('هل أنت متأكد من حذف البطاقة (' + title + ')؟')) return;
       try {
-        const res = await apiFetch('/api/admin/guard/settings/' + encodeURIComponent(itemId), { method: 'DELETE' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حذف قاعدة الهامش');
-        showToast('تم حذف قاعدة الهامش بنجاح');
-        loadGuardSettings();
+        const res = await apiFetch('/api/admin/cards/' + id, { method: 'DELETE' });
+        if (!res.ok) throw new Error('فشل حذف البطاقة');
+        showToast('تم حذف البطاقة بنجاح');
+        loadDigitalCards();
       } catch (err) {
         showToast(err.message, 'error');
+      }
+    }
+
+    function openUploadVouchersModal() {
+      const sel = document.getElementById('upload-vouchers-card-select');
+      if (sel) {
+        sel.innerHTML = '<option value="">-- إدخال يدوي --</option>' + allDigitalCards.map(c => `
+          <option value="${c.id}">${escapeHtml(c.title)} (${escapeHtml(c.category)})</option>
+        `).join('');
+      }
+      document.getElementById('upload-vouchers-pins').value = '';
+      openModal('modal-upload-vouchers');
+    }
+
+    function openUploadForCard(cardId) {
+      openUploadVouchersModal();
+      const sel = document.getElementById('upload-vouchers-card-select');
+      if (sel) sel.value = String(cardId);
+      onSelectUploadCard(cardId);
+    }
+
+    function onSelectUploadCard(cardId) {
+      const c = allDigitalCards.find(x => String(x.id) === String(cardId));
+      if (!c) return;
+      document.getElementById('upload-vouchers-brand').value = (c.category || 'general').toLowerCase();
+      document.getElementById('upload-vouchers-id').value = ((c.category || 'card').toLowerCase() + '_' + Math.round(c.sell_price || 0)).replace(/\s+/g, '_');
+      document.getElementById('upload-vouchers-cost').value = Math.round(c.buy_price || 0);
+      document.getElementById('upload-vouchers-price').value = Math.round(c.sell_price || 0);
+    }
+
+    async function handleUploadVouchers(e) {
+      e.preventDefault();
+      const rawText = document.getElementById('upload-vouchers-pins').value.trim();
+      const rawPins = rawText.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+        const parts = line.split(',');
+        return { pin: parts[0].trim(), serial: parts[1] ? parts[1].trim() : '' };
+      });
+      if (!rawPins.length) {
+        showToast('أدخل كود واحد على الأقل', 'error');
+        return;
+      }
+      const btn = document.getElementById('btn-upload-vouchers');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await apiFetch('/api/admin/vouchers/upload', {
+          method: 'POST',
+          body: JSON.stringify({
+            brand_id: document.getElementById('upload-vouchers-brand').value.trim(),
+            voucher_id: document.getElementById('upload-vouchers-id').value.trim(),
+            cost_price: parseInt(document.getElementById('upload-vouchers-cost').value, 10) || 0,
+            selling_price: parseInt(document.getElementById('upload-vouchers-price').value, 10) || 0,
+            raw_pins: rawPins
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'فشل رفع الأكواد');
+        closeModal('modal-upload-vouchers');
+        showToast('تم تشفير ورفع ' + (data.succeeded || 0) + ' كود (مكرر: ' + (data.duplicates || 0) + ')');
+        loadDigitalCards();
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
     function openSetTierPriceModal(tierId) {
-      if (tierId) document.getElementById('tier-price-tier-select').value = tierId;
-      document.getElementById('tier-price-product-id').value = '';
-      document.getElementById('tier-price-amount').value = '';
+      const sel = document.getElementById('tier-price-tier-select');
+      if (sel && allPriceTiers.length) {
+        sel.innerHTML = allPriceTiers.map(t => `<option value="${t.id}" ${t.id === tierId ? 'selected' : ''}>${escapeHtml(t.name_ar)} (${escapeHtml(t.code)})</option>`).join('');
+      }
       openModal('modal-set-tier-price');
     }
 
@@ -563,339 +539,17 @@
       e.preventDefault();
       const tierId = document.getElementById('tier-price-tier-select').value;
       const productId = document.getElementById('tier-price-product-id').value.trim();
-      const amount = parseInt(document.getElementById('tier-price-amount').value, 10);
+      const price = parseInt(document.getElementById('tier-price-amount').value, 10);
       try {
         const res = await apiFetch('/api/admin/pricing/tiers/' + tierId + '/prices', {
           method: 'POST',
-          body: JSON.stringify({ product_id: productId, price: amount })
+          body: JSON.stringify({ product_id: productId, price: price, custom_price: price })
         });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ سعر الفئة');
+        if (!res.ok) throw new Error(data.error || 'فشل حفظ السعر');
         closeModal('modal-set-tier-price');
-        showToast('تم حفظ سعر المنتج للفئة بنجاح');
-        loadPricingData();
+        showToast('تم اعتماد تسعير الفئة بنجاح');
       } catch (err) {
         showToast(err.message, 'error');
-      }
-    }
-
-    function openSetSubscriberOverrideModal() {
-      const sel = document.getElementById('sub-override-user-select');
-      sel.innerHTML = allUsers.map(u => '<option value="' + u.id + '">' + escapeHtml(u.store_name || u.email) + '</option>').join('');
-      document.getElementById('sub-override-product-id').value = '';
-      document.getElementById('sub-override-price').value = '';
-      openModal('modal-set-subscriber-override');
-    }
-
-    async function handleSaveSubscriberOverride(e) {
-      e.preventDefault();
-      const userId = document.getElementById('sub-override-user-select').value;
-      const productId = document.getElementById('sub-override-product-id').value.trim();
-      const price = parseInt(document.getElementById('sub-override-price').value, 10);
-      try {
-        const res = await apiFetch('/api/admin/pricing/subscribers/' + userId + '/overrides', {
-          method: 'POST',
-          body: JSON.stringify({ product_id: productId, custom_price: price })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل تطبيق السعر الحصري');
-        closeModal('modal-set-subscriber-override');
-        showToast('تم تطبيق السعر الحصري للمشترك بنجاح');
-        loadPricingData();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function deleteSubscriberOverride(userId, productId) {
-      if (!confirm('هل تريد إلغاء السعر الحصري لهذا المشترك؟')) return;
-      try {
-        const res = await apiFetch('/api/admin/pricing/subscribers/' + userId + '/overrides/' + encodeURIComponent(productId), { method: 'DELETE' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل إلغاء السعر');
-        showToast('تم إلغاء السعر الحصري بنجاح');
-        loadPricingData();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function loadHierarchyData() {
-      // placeholder for agent commissions view
-    }
-
-    function openSetAgentCommissionModal() {
-      const sel = document.getElementById('agent-comm-user-select');
-      sel.innerHTML = allUsers.filter(u => u.role === 'agent').map(u => '<option value="' + u.id + '">' + escapeHtml(u.store_name || u.email) + '</option>').join('');
-      openModal('modal-set-agent-commission');
-    }
-
-    async function handleSaveAgentCommission(e) {
-      e.preventDefault();
-      const agentId = document.getElementById('agent-comm-user-select').value;
-      const productId = document.getElementById('agent-comm-product-id').value.trim() || '*';
-      const commType = document.getElementById('agent-comm-type').value;
-      const commVal = parseFloat(document.getElementById('agent-comm-value').value);
-      try {
-        const res = await apiFetch('/api/admin/hierarchy/agents/' + agentId + '/commissions', {
-          method: 'POST',
-          body: JSON.stringify({ product_id: productId, commission_type: commType, commission_value: commVal })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ عمولة الوكيل');
-        closeModal('modal-set-agent-commission');
-        showToast('تم حفظ عمولة الوكيل وتسجيلها للشجرة');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    // =========================================================================
-    // FINTECH TAB 13: VAULT RADAR & INVENTORY FORECASTING
-    // =========================================================================
-    async function loadRadarData() {
-      const grid = document.getElementById('radar-categories-grid');
-      try {
-        const res = await apiFetch('/api/admin/radar/summary');
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل قراءة بيانات الرادار');
-        updateRadarAlertUI(data);
-
-        const cats = data.categories || [];
-        if (cats.length === 0) {
-          grid.innerHTML = '<div class="col-span-full py-12 text-center text-slate-400 font-bold">لا توجد بطاقات مسجلة في الخزنة</div>';
-          return;
-        }
-
-        grid.innerHTML = cats.map(c => {
-          const isLow = c.is_low_stock;
-          return `
-            <div class="bg-white rounded-3xl p-6 border ${isLow ? 'border-rose-300 shadow-rose-100' : 'border-slate-200/80'} shadow-sm space-y-4 flex flex-col justify-between">
-              <div class="space-y-3">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h4 class="font-black text-sm text-slate-800">${escapeHtml(c.category_name_ar)}</h4>
-                    <span class="text-[10px] font-mono text-slate-400 font-bold">${escapeHtml(c.category_id)}</span>
-                  </div>
-                  ${isLow ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-200">مخزون حرج</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600 border border-emerald-200">آمن</span>'}
-                </div>
-                <div class="p-3 bg-slate-50 rounded-2xl flex items-center justify-between">
-                  <div><span class="text-[10px] text-slate-400 block font-bold">المتاح</span><span class="text-2xl font-black ${isLow ? 'text-rose-600' : 'text-slate-800'}">${c.available_count.toLocaleString()} كارت</span></div>
-                  <div class="text-left"><span class="text-[10px] text-slate-400 block font-bold">الحد الأدنى</span><span class="text-xs font-bold text-slate-600">${c.min_threshold} كارت</span></div>
-                </div>
-                <div class="p-3 ${isLow ? 'bg-rose-50 border border-rose-200' : 'bg-slate-50'} rounded-2xl">
-                  <div class="flex items-center justify-between text-xs font-bold mb-1">
-                    <span class="${isLow ? 'text-rose-700' : 'text-slate-600'}">التنبؤ بنفاد الفئة:</span>
-                    <span class="text-[10px] font-mono text-slate-400">معدل الحرق: ${c.burn_rate_per_hour}/ساعة</span>
-                  </div>
-                  <div class="text-xs font-black ${isLow ? 'text-rose-700' : 'text-brand'}">
-                    <i class="fa-regular fa-clock ml-1"></i>${escapeHtml(c.exhaustion_text || 'طبيعي')}
-                  </div>
-                </div>
-              </div>
-              <button onclick="openSetCategoryThresholdModal('${escapeHtml(c.category_id)}', ${c.min_threshold})" class="w-full py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition flex items-center justify-center gap-1.5">
-                <i class="fa-solid fa-sliders"></i><span>تعديل حد الإنذار (${c.min_threshold})</span>
-              </button>
-            </div>
-          `;
-        }).join('');
-      } catch (err) {
-        grid.innerHTML = '<div class="col-span-full py-12 text-center text-rose-500 font-bold">خطأ في قراءة مؤشر النفاد: ' + err.message + '</div>';
-      }
-    }
-
-    function updateRadarAlertUI(data) {
-      const badgeNav = document.getElementById('badge-radar-low');
-      if (data && data.has_low_stock) {
-        if (badgeNav) badgeNav.classList.remove('hidden');
-      } else {
-        if (badgeNav) badgeNav.classList.add('hidden');
-      }
-    }
-
-    async function checkRadarAlerts() {
-      if (!authToken) return;
-      try {
-        const res = await apiFetch('/api/admin/radar/summary');
-        const data = await res.json();
-        if (res.ok) updateRadarAlertUI(data);
-      } catch (e) {}
-    }
-
-    function openSetCategoryThresholdModal(catId, currentMin) {
-      document.getElementById('threshold-cat-id').value = catId || '';
-      document.getElementById('threshold-min-count').value = currentMin || 5;
-      openModal('modal-set-category-threshold');
-    }
-
-    async function handleSaveCategoryThreshold(e) {
-      e.preventDefault();
-      const catId = document.getElementById('threshold-cat-id').value.trim();
-      const minCount = parseInt(document.getElementById('threshold-min-count').value, 10);
-      try {
-        const res = await apiFetch('/api/admin/radar/thresholds', {
-          method: 'POST',
-          body: JSON.stringify({ category_id: catId, min_threshold: minCount })
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ حد الإنذار');
-        closeModal('modal-set-category-threshold');
-        showToast('تم تحديث الحد الأدنى للإنذار بنجاح');
-        loadRadarData();
-        checkRadarAlerts();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    // =========================================================================
-    // STAGE 4: SURGE PRICING, REWARDS RULES & AUTO-RESTOCK
-    // =========================================================================
-    async function loadSurgeConfig() {
-      try {
-        const res = await apiFetch('/api/admin/surge/config');
-        const cfg = await res.json();
-        if (res.ok) {
-          const isEnabled = document.getElementById('surge-is-enabled');
-          const pct = document.getElementById('surge-percentage');
-          const maxCap = document.getElementById('surge-max-cap');
-          const reason = document.getElementById('surge-reason');
-          if (isEnabled) isEnabled.checked = cfg.is_enabled || false;
-          if (pct) pct.value = cfg.surge_percentage || 0;
-          if (maxCap) maxCap.value = cfg.max_surge_cap || 20;
-          if (reason) reason.value = cfg.reason || '';
-        }
-      } catch (err) {
-        console.error('loadSurgeConfig err:', err);
-      }
-    }
-
-    async function saveSurgeConfig() {
-      const payload = {
-        is_enabled: document.getElementById('surge-is-enabled').checked,
-        surge_percentage: parseFloat(document.getElementById('surge-percentage').value) || 0,
-        max_surge_cap: parseFloat(document.getElementById('surge-max-cap').value) || 20,
-        reason: document.getElementById('surge-reason').value.trim()
-      };
-
-      try {
-        const res = await apiFetch('/api/admin/surge/config', {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ إعدادات تسعير الذروة');
-        showToast('تم حفظ إعدادات تسعير الذروة بنجاح');
-        loadSurgeConfig();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function loadRewardRules() {
-      const tbody = document.getElementById('reward-rules-table-body');
-      if (!tbody) return;
-      try {
-        const res = await apiFetch('/api/admin/rewards/rules');
-        const list = await res.json();
-        if (res.ok && Array.isArray(list)) {
-          if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400 font-bold">لا توجد قواعد مكافآت مسجلة</td></tr>';
-            return;
-          }
-          tbody.innerHTML = list.map(r => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(r.name)}</td>
-              <td class="py-3 px-3 font-black text-slate-700">${r.metric === 'sales_amount' ? formatIQD(r.target_value) : r.target_value + ' عملية'}</td>
-              <td class="py-3 px-3 font-black text-purple-600">${formatIQD(r.reward_amount)}</td>
-              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600">${r.period === 'monthly' ? 'شهري' : 'أسبوعي'}</span></td>
-              <td class="py-3 px-3">${r.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-600">نشط</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">معطل</span>'}</td>
-              <td class="py-3 px-3 text-center">
-                <button onclick="evaluateRewardForMerchant(${r.id})" class="px-2.5 py-1 bg-purple-50 text-purple-700 hover:bg-purple-100 rounded-lg text-xs font-bold transition flex items-center gap-1 mx-auto">
-                  <i class="fa-solid fa-bolt text-[10px]"></i><span>صرف وتقييم</span>
-                </button>
-              </td>
-            </tr>
-          `).join('');
-        }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-rose-500 font-bold">خطأ في تحميل قواعد المكافآت</td></tr>';
-      }
-    }
-
-    function openAddRewardRuleModal() {
-      document.getElementById('reward-rule-name').value = '';
-      document.getElementById('reward-rule-target').value = '';
-      document.getElementById('reward-rule-reward').value = '';
-      document.getElementById('reward-rule-is-active').checked = true;
-      openModal('modal-add-reward-rule');
-    }
-
-    async function submitAddRewardRule(e) {
-      e.preventDefault();
-      const payload = {
-        name: document.getElementById('reward-rule-name').value.trim(),
-        metric: document.getElementById('reward-rule-metric').value,
-        period: document.getElementById('reward-rule-period').value,
-        target_value: parseInt(document.getElementById('reward-rule-target').value, 10),
-        reward_amount: parseInt(document.getElementById('reward-rule-reward').value, 10),
-        is_active: document.getElementById('reward-rule-is-active').checked
-      };
-
-      try {
-        const res = await apiFetch('/api/admin/rewards/rules', {
-          method: 'POST',
-          body: JSON.stringify(payload)
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'فشل حفظ قاعدة المكافأة');
-        closeModal('modal-add-reward-rule');
-        showToast('تمت إضافة قاعدة المكافأة بنجاح 🎁');
-        loadRewardRules();
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function evaluateRewardForMerchant(ruleId) {
-      const merchantIdStr = prompt('ادخل رقم المشترك / التاجر (Merchant ID) للتقييم والصرف:');
-      if (!merchantIdStr) return;
-      const merchantId = parseInt(merchantIdStr.trim(), 10);
-      if (!merchantId) return;
-
-      try {
-        const res = await apiFetch('/api/admin/rewards/evaluate/' + merchantId + '/' + ruleId, { method: 'POST' });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'لم يتم استيفاء شروط المكافأة أو تم صرفها مسبقاً');
-        showToast('تم تقييم وصرف المكافأة بنجاح في محفظة التاجر! 🎉');
-      } catch (err) {
-        showToast(err.message, 'error');
-      }
-    }
-
-    async function loadRestockOrders() {
-      const tbody = document.getElementById('restock-orders-table-body');
-      if (!tbody) return;
-      try {
-        const res = await apiFetch('/api/admin/restock/orders');
-        const list = await res.json();
-        if (res.ok && Array.isArray(list)) {
-          if (list.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400 font-bold">لا توجد طلبات توريد سابقة</td></tr>';
-            return;
-          }
-          tbody.innerHTML = list.map(o => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold text-slate-800">#${o.id}</td>
-              <td class="py-3 px-3 font-bold text-blue-600 uppercase">${escapeHtml(o.provider)}</td>
-              <td class="py-3 px-3 font-mono font-bold text-slate-700">${escapeHtml(o.item_id)}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${o.quantity}</td>
-              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${o.status === 'completed' ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-700'}">${escapeHtml(o.status)}</span></td>
-              <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(o.created_at)}</td>
-            </tr>
-          `).join('');
-        }
-      } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-rose-500 font-bold">خطأ في تحميل طلبات التوريد</td></tr>';
       }
     }

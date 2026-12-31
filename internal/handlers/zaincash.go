@@ -19,9 +19,11 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -483,7 +485,9 @@ func (h *ZainCashHandler) CheckoutZainCash(c *fiber.Ctx) error {
         </a>
     </div>
 </body>
-</html>`, orderID, txID, amount, txID, orderID, amount, orderID, txID)
+</html>`, html.EscapeString(orderID), html.EscapeString(txID), html.EscapeString(amount),
+		html.EscapeString(txID), html.EscapeString(orderID), html.EscapeString(amount),
+		url.QueryEscape(orderID), url.QueryEscape(txID))
 
 	return c.SendString(html)
 }
@@ -637,7 +641,9 @@ func (h *ZainCashHandler) RedirectZainCash(c *fiber.Ctx) error {
         setTimeout(returnToApp, 1000);
     </script>
 </body>
-</html>`, amountStr, txID, orderID, txID, orderID, txID, orderID)
+</html>`, html.EscapeString(amountStr), html.EscapeString(txID), html.EscapeString(orderID),
+			url.QueryEscape(txID), url.QueryEscape(orderID),
+			url.QueryEscape(txID), url.QueryEscape(orderID))
 		return c.SendString(html)
 	}
 
@@ -670,7 +676,7 @@ func (h *ZainCashHandler) RedirectZainCash(c *fiber.Ctx) error {
         <a class="btn-app" href="venus://payment-callback?status=cancel&tx=%s&order=%s">العودة إلى تطبيق فينوس POS</a>
     </div>
 </body>
-</html>`, txID, orderID)
+</html>`, url.QueryEscape(txID), url.QueryEscape(orderID))
 	return c.SendString(html)
 }
 
@@ -810,6 +816,13 @@ func (h *ZainCashHandler) markPaymentSuccess(
 		return fmt.Errorf("empty transaction identifier")
 	}
 
+	// Begin atomic transaction BEFORE reading status rows to prevent TOCTOU double-credit races.
+	tx, err := h.Pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx)
+
 	var (
 		txRowID    int64
 		uid        int64
@@ -821,15 +834,16 @@ func (h *ZainCashHandler) markPaymentSuccess(
 		txStatus   string
 	)
 
-	// 1. Check zaincash_transactions table first
-	err := h.Pool.QueryRow(ctx,
+	// 1. Check zaincash_transactions table first (locked FOR UPDATE)
+	err = tx.QueryRow(ctx,
 		`SELECT id, user_id, amount, COALESCE(purpose, ''), COALESCE(plan_key, ''), COALESCE(plan_name, ''), COALESCE(duration_days, 0), status
 		 FROM zaincash_transactions
 		 WHERE (transaction_id = $1 AND transaction_id != '') 
 		    OR (order_id = $2 AND order_id != '') 
 		    OR (transaction_id = $2 AND transaction_id != '') 
 		    OR (order_id = $1 AND order_id != '')
-		 LIMIT 1`, txID, orderID,
+		 LIMIT 1
+		 FOR UPDATE`, txID, orderID,
 	).Scan(&txRowID, &uid, &amount, &dbPurpose, &dbPlanKey, &dbPlanName, &dbDuration, &txStatus)
 
 	if err == nil {
@@ -837,16 +851,17 @@ func (h *ZainCashHandler) markPaymentSuccess(
 			return nil // idempotent: already successfully processed
 		}
 	} else {
-		// 2. Fallback: Check wallet_ledger
+		// 2. Fallback: Check wallet_ledger (locked FOR UPDATE)
 		var ledgerID int64
 		var lStatus string
-		lerr := h.Pool.QueryRow(ctx,
+		lerr := tx.QueryRow(ctx,
 			`SELECT id, user_id, amount, status FROM wallet_ledger
 			 WHERE (provider_ref = $1 AND provider_ref != '') 
 			    OR (provider_ref = $2 AND provider_ref != '') 
 			    OR provider_ref = ('uat-' || $1) 
 			    OR provider_ref = ('uat-' || $2)
-			 LIMIT 1`, txID, orderID,
+			 LIMIT 1
+			 FOR UPDATE`, txID, orderID,
 		).Scan(&ledgerID, &uid, &amount, &lStatus)
 
 		if lerr == nil {
@@ -860,7 +875,7 @@ func (h *ZainCashHandler) markPaymentSuccess(
 	// 3. Resolve UID
 	if preferredUID > 0 {
 		var exists bool
-		_ = h.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, preferredUID).Scan(&exists)
+		_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, preferredUID).Scan(&exists)
 		if exists {
 			uid = preferredUID
 		}
@@ -877,7 +892,7 @@ func (h *ZainCashHandler) markPaymentSuccess(
 		for _, p := range parts {
 			if parsed, perr := strconv.ParseInt(p, 10, 64); perr == nil && parsed > 0 && parsed < 10000000 {
 				var exists bool
-				_ = h.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, parsed).Scan(&exists)
+				_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM users WHERE id = $1)`, parsed).Scan(&exists)
 				if exists {
 					uid = parsed
 					break
@@ -887,6 +902,12 @@ func (h *ZainCashHandler) markPaymentSuccess(
 	}
 	if uid <= 0 {
 		uid = 1
+	}
+
+	// Lock user row before balance or subscription mutation
+	var lockedUID int64
+	if err := tx.QueryRow(ctx, `SELECT id FROM users WHERE id = $1 FOR UPDATE`, uid).Scan(&lockedUID); err != nil {
+		return fmt.Errorf("lock user row: %w", err)
 	}
 
 	// 4. Resolve Amount
@@ -950,13 +971,6 @@ func (h *ZainCashHandler) markPaymentSuccess(
 		planName = ""
 		durationDays = 0
 	}
-
-	// 6. Begin Postgres Transaction
-	tx, err := h.Pool.Begin(ctx)
-	if err != nil {
-		return fmt.Errorf("begin tx: %w", err)
-	}
-	defer tx.Rollback(ctx)
 
 	var (
 		updatedWalletBal float64
@@ -1168,10 +1182,26 @@ func (h *ZainCashHandler) ConfirmInAppZainCash(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid JSON body"})
 	}
+	if req.Amount <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "المبلغ يجب أن يكون أكبر من صفر"})
+	}
 
 	txID := strings.TrimSpace(req.TransactionID)
 	orderID := strings.TrimSpace(req.OrderID)
 	uid := middleware.UserID(c)
+	if uid <= 0 {
+		authHeader := c.Get(fiber.HeaderAuthorization)
+		if strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
+			tokenStr := strings.TrimSpace(authHeader[7:])
+			secret := h.JWTSecret
+			if secret == "" {
+				secret = os.Getenv("JWT_SECRET")
+			}
+			if cl, err := middleware.ParseToken(secret, tokenStr); err == nil && cl != nil {
+				uid = cl.UserID
+			}
+		}
+	}
 	if uid <= 0 && req.UserID > 0 {
 		uid = req.UserID
 	}

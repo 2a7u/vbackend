@@ -18,7 +18,7 @@ var SQLFiles embed.FS
 
 const (
 	AdvisoryLockID = 789123456
-	TargetVersion  = 15
+	TargetVersion  = 16
 )
 
 type Migration struct {

@@ -140,7 +140,7 @@ func (h *FintechHandler) ListIntegrityAlerts(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var alerts []fiber.Map
+	alerts := make([]fiber.Map, 0)
 	for rows.Next() {
 		var id int64
 		var alertType, expVal, actVal, status, email string
@@ -181,7 +181,7 @@ func (h *FintechHandler) ListFraudRules(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var rules []fraud.Rule
+	rules := make([]fraud.Rule, 0)
 	for rows.Next() {
 		var r fraud.Rule
 		if err := rows.Scan(&r.ID, &r.RuleCode, &r.NameAR, &r.Description, &r.ConditionType,
@@ -246,7 +246,7 @@ func (h *FintechHandler) ListFraudEvents(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var events []fraud.Event
+	events := make([]fraud.Event, 0)
 	for rows.Next() {
 		var ev fraud.Event
 		if err := rows.Scan(&ev.ID, &ev.UserID, &ev.UserEmail, &ev.StoreName, &ev.RuleCode, &ev.RuleNameAR,
@@ -296,6 +296,9 @@ func (h *FintechHandler) UnfreezeWallet(c *fiber.Ctx) error {
 	}
 	_ = c.BodyParser(&req)
 
+	if h.FraudEngine == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة الحماية من الاحتيال غير مفعلة"})
+	}
 	if err := h.FraudEngine.UnfreezeWallet(c.Context(), id, adminID, req.Reason); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "unfreeze: " + err.Error()})
 	}
@@ -376,7 +379,7 @@ func (h *FintechHandler) ListAgentDebts(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var agents []fiber.Map
+	agents := make([]fiber.Map, 0)
 	for rows.Next() {
 		var id, creditLimit int64
 		var email, name, store, phone, status string
@@ -423,6 +426,9 @@ func (h *FintechHandler) RunReconciliation(c *fiber.Ctx) error {
 		}
 	}
 
+	if h.ReconcileSvc == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة المطابقة غير مفعلة"})
+	}
 	report, err := h.ReconcileSvc.RunDailyReconciliation(c.Context(), targetDate, "admin_manual")
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "reconciliation error: " + err.Error()})
@@ -455,7 +461,7 @@ func (h *FintechHandler) ListReconciliationReports(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var reports []reconcile.ReconciliationReport
+	reports := make([]reconcile.ReconciliationReport, 0)
 	for rows.Next() {
 		var rep reconcile.ReconciliationReport
 		var rDate time.Time
@@ -546,6 +552,9 @@ func (h *FintechHandler) SealFinancialClose(c *fiber.Ctx) error {
 		}
 	}
 
+	if h.ReconcileSvc == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة المطابقة غير مفعلة"})
+	}
 	closeRec, err := h.ReconcileSvc.SealFinancialClose(c.Context(), req.PeriodType, targetDate, adminID)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "close error: " + err.Error()})
@@ -578,7 +587,7 @@ func (h *FintechHandler) ListFinancialCloses(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var list []fiber.Map
+	list := make([]fiber.Map, 0)
 	for rows.Next() {
 		var id, inflow, outflow, netRev, liability, txCount int64
 		var pType, pDate, hash, status string
@@ -644,7 +653,7 @@ func (h *FintechHandler) GetAccountStatement(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	var entries []fiber.Map
+	entries := make([]fiber.Map, 0)
 	var totalCredits, totalDebits int64
 	for rows.Next() {
 		var eid, debit, credit, balAfter int64
@@ -713,6 +722,9 @@ func (h *FintechHandler) GetAccountStatement(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
+		"user_name":       user.StoreName,
+		"email":           user.Email,
+		"current_balance": int64(user.Balance),
 		"user": fiber.Map{
 			"id":              user.ID,
 			"email":           user.Email,
@@ -739,6 +751,9 @@ func (h *FintechHandler) GetAccountStatement(c *fiber.Ctx) error {
 // ListPriceTiers returns all pricing tiers with assigned product rates.
 // GET /api/admin/pricing/tiers
 func (h *FintechHandler) ListPriceTiers(c *fiber.Ctx) error {
+	if h.PricingSvc == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة التسعير غير مفعلة"})
+	}
 	tiers, err := h.PricingSvc.ListTiers(c.Context())
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
@@ -763,7 +778,7 @@ func (h *FintechHandler) ListPriceTiers(c *fiber.Ctx) error {
 		}
 	}
 
-	var result []fiber.Map
+	result := make([]fiber.Map, 0)
 	for _, t := range tiers {
 		prices := tierPricesMap[t.ID]
 		if prices == nil {
@@ -791,21 +806,34 @@ func (h *FintechHandler) SetTierPrice(c *fiber.Ctx) error {
 	}
 
 	var req struct {
-		ProductID string `json:"product_id"`
-		Price     int64  `json:"price"`
+		ProductID   string `json:"product_id"`
+		Price       *int64 `json:"price"`
+		CustomPrice *int64 `json:"custom_price"`
 	}
-	if err := c.BodyParser(&req); err != nil || req.ProductID == "" || req.Price < 0 {
+	if err := c.BodyParser(&req); err != nil || req.ProductID == "" {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid product_id or price"})
 	}
+	var resolvedPrice int64 = -1
+	if req.Price != nil {
+		resolvedPrice = *req.Price
+	} else if req.CustomPrice != nil {
+		resolvedPrice = *req.CustomPrice
+	}
+	if resolvedPrice <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "price must be > 0"})
+	}
+	if h.PricingSvc == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة التسعير غير مفعلة"})
+	}
 
-	if err := h.PricingSvc.SetTierPrice(c.Context(), tierID, req.ProductID, req.Price); err != nil {
+	if err := h.PricingSvc.SetTierPrice(c.Context(), tierID, req.ProductID, resolvedPrice); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
 	}
 
 	h.audit(c, "SET_TIER_PRICE", "tier_prices", fmt.Sprintf("%d:%s", tierID, req.ProductID), map[string]any{
 		"tier_id":    tierID,
 		"product_id": req.ProductID,
-		"price":      req.Price,
+		"price":      resolvedPrice,
 	})
 
 	return c.JSON(fiber.Map{"success": true})
@@ -902,12 +930,24 @@ func (h *FintechHandler) ListSubscriberPriceOverrides(c *fiber.Ctx) error {
 // ResolveSubscriberPrice evaluates the exact resolved price for a subscriber.
 // GET /api/admin/pricing/resolve/:userId/:productId
 func (h *FintechHandler) ResolveSubscriberPrice(c *fiber.Ctx) error {
-	userID, err := strconv.ParseInt(c.Params("userId"), 10, 64)
-	if err != nil {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid user id"})
+	var userID int64
+	if rawUser := c.Params("userId"); rawUser != "" {
+		parsed, err := strconv.ParseInt(rawUser, 10, 64)
+		if err != nil || parsed <= 0 {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid user id"})
+		}
+		userID = parsed
+	} else {
+		userID = middleware.UserID(c)
+		if userID <= 0 {
+			return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "unauthenticated"})
+		}
 	}
 	productID := c.Params("productId")
 	defaultPrice, _ := strconv.ParseInt(c.Query("default_price", "0"), 10, 64)
+	if h.PricingSvc == nil {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "خدمة التسعير غير مفعلة"})
+	}
 
 	res, err := h.PricingSvc.ResolvePrice(c.Context(), userID, productID, defaultPrice)
 	if err != nil {

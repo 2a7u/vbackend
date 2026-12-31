@@ -86,74 +86,39 @@ func extractToken(c *fiber.Ctx) (token string, fromCookie bool) {
 }
 
 // JWT verifies the Bearer/query/cookie token and stores the claims in the request context.
-// Fallback: If no token is supplied, checks X-User-Id / X-User-Email
-// so local-first POS calls and unit tests NEVER fail unexpectedly when explicitly supplied.
+// Strictly requires a valid signed JWT for all non-public routes.
 func JWT(secret string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
 		path := c.Path()
-		// Public ZainCash callbacks, redirects, payment init, and checkout pages never require JWT
-		if strings.HasPrefix(path, "/api/zaincash/") ||
-			strings.HasPrefix(path, "/api/auth/") ||
+		// Exact public auth endpoints + public ZainCash callbacks/checkout pages
+		if path == "/api/auth/login" ||
+			path == "/api/auth/register" ||
+			strings.HasPrefix(path, "/api/zaincash/") ||
 			strings.HasPrefix(path, "/api/payments/zaincash/") {
 			return c.Next()
 		}
 
-		tokenString, fromCookie := extractToken(c)
-		if tokenString != "" {
-			claims, err := ParseToken(secret, tokenString)
-			if err == nil && claims != nil {
-				if claims.Scope == "read_only" {
-					method := c.Method()
-					if method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE" {
-						return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
-							"error": "جلسة محاكاة الحساب مخصصة للقراءة فقط - يمنع إجراء أي عمليات كتابة أو تعديل",
-							"code":  "READ_ONLY_IMPERSONATION",
-						})
-					}
-				}
-				c.Locals("claims", claims)
-				return c.Next()
-			}
-			// Explicit header/query token failure should not silently fall back to X-User-Id headers.
-			if !fromCookie {
-				return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired token")
-			}
-		}
-
-		// Fallback: check X-User-Id / X-User-Email headers
-		xUserID := strings.TrimSpace(c.Get("X-User-Id"))
-		if xUserID == "" {
-			xUserID = strings.TrimSpace(c.Query("user_id"))
-		}
-		xEmail := strings.TrimSpace(c.Get("X-User-Email"))
-		if xEmail == "" {
-			xEmail = strings.TrimSpace(c.Query("user_email"))
-		}
-
-		if xUserID == "" && xEmail == "" {
+		tokenString, _ := extractToken(c)
+		if tokenString == "" {
 			return fiber.NewError(fiber.StatusUnauthorized, "missing Authorization header")
 		}
 
-		var uid int64 = 1
-		if xUserID != "" {
-			if parsed, perr := strconv.ParseInt(xUserID, 10, 64); perr == nil && parsed > 0 {
-				uid = parsed
-			}
-		}
-		if xEmail == "" {
-			xEmail = "mahmoudraheem76@gmail.com"
-		}
-		role := "subscriber"
-		if uid == 1 || strings.Contains(strings.ToLower(xEmail), "admin") || strings.EqualFold(xEmail, "mahmoudraheem76@gmail.com") {
-			role = "admin"
+		claims, err := ParseToken(secret, tokenString)
+		if err != nil || claims == nil {
+			return fiber.NewError(fiber.StatusUnauthorized, "invalid or expired token")
 		}
 
-		fallbackClaims := &Claims{
-			UserID: uid,
-			Email:  xEmail,
-			Role:   role,
+		if claims.Scope == "read_only" {
+			method := c.Method()
+			if method == "POST" || method == "PUT" || method == "PATCH" || method == "DELETE" {
+				return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+					"error": "جلسة محاكاة الحساب مخصصة للقراءة فقط - يمنع إجراء أي عمليات كتابة أو تعديل",
+					"code":  "READ_ONLY_IMPERSONATION",
+				})
+			}
 		}
-		c.Locals("claims", fallbackClaims)
+
+		c.Locals("claims", claims)
 		return c.Next()
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -165,6 +166,12 @@ func (h *EnterpriseHandler) UpdateAppConfig(c *fiber.Ctx) error {
 	if err := c.BodyParser(&val); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid JSON"})
 	}
+	// Unwrap {"value": {...}} envelope sent by the Admin Console UI
+	if len(val) == 1 {
+		if inner, ok := val["value"].(map[string]any); ok {
+			val = inner
+		}
+	}
 	adminID := middleware.UserID(c)
 	if err := h.AppConfigSvc.Set(c.Context(), key, val, adminID); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
@@ -235,7 +242,7 @@ func (h *EnterpriseHandler) ListIPRules(c *fiber.Ctx) error {
 		BanExpiresAt *time.Time `json:"ban_expires_at,omitempty"`
 		CreatedAt    time.Time  `json:"created_at"`
 	}
-	var list []ipRule
+	list := make([]ipRule, 0)
 	for rows.Next() {
 		var r ipRule
 		if err := rows.Scan(&r.ID, &r.IP, &r.Type, &r.Reason, &r.BanExpiresAt, &r.CreatedAt); err == nil {
@@ -316,7 +323,7 @@ func (h *EnterpriseHandler) ListAPIKeys(c *fiber.Ctx) error {
 		CreatedAt  time.Time  `json:"created_at"`
 		LastUsedAt *time.Time `json:"last_used_at,omitempty"`
 	}
-	var list []keyItem
+	list := make([]keyItem, 0)
 	for rows.Next() {
 		var k keyItem
 		if err := rows.Scan(&k.ID, &k.Name, &k.Prefix, &k.Role, &k.Scopes, &k.IsActive, &k.CreatedAt, &k.LastUsedAt); err == nil {
@@ -340,7 +347,11 @@ func (h *EnterpriseHandler) GetBIDashboard(c *fiber.Ctx) error {
 
 func (h *EnterpriseHandler) DownloadSecureBackup(c *fiber.Ctx) error {
 	cl := middleware.ClaimsFrom(c)
-	if cl == nil || cl.Role != "admin" {
+	role := ""
+	if cl != nil {
+		role = strings.ToLower(strings.TrimSpace(cl.Role))
+	}
+	if cl == nil || (role != "admin" && role != "superadmin" && role != "platform_admin") {
 		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "Super Admin role required"})
 	}
 
@@ -472,7 +483,11 @@ func (h *EnterpriseHandler) SaveGuardSetting(c *fiber.Ctx) error {
 
 	uid := middleware.UserID(c)
 	cl := middleware.ClaimsFrom(c)
-	writeAudit(c.Context(), h.Pool, uid, cl.Email, "GUARD_SETTING_SAVE", "guard_settings", g.ItemID, map[string]any{
+	actorEmail := ""
+	if cl != nil {
+		actorEmail = cl.Email
+	}
+	writeAudit(c.Context(), h.Pool, uid, actorEmail, "GUARD_SETTING_SAVE", "guard_settings", g.ItemID, map[string]any{
 		"min_margin_iqd":     g.MinMarginIQD,
 		"min_margin_percent": g.MinMarginPercent,
 		"is_active":          g.IsActive,
@@ -528,7 +543,11 @@ func (h *EnterpriseHandler) UnblockLimit(c *fiber.Ctx) error {
 
 	uid := middleware.UserID(c)
 	cl := middleware.ClaimsFrom(c)
-	writeAudit(c.Context(), h.Pool, uid, cl.Email, "LIMITS_UNBLOCK", "limits_blocks", strconv.FormatInt(id, 10), map[string]any{
+	actorEmail := ""
+	if cl != nil {
+		actorEmail = cl.Email
+	}
+	writeAudit(c.Context(), h.Pool, uid, actorEmail, "LIMITS_UNBLOCK", "limits_blocks", strconv.FormatInt(id, 10), map[string]any{
 		"block_id": id,
 	}, c.IP())
 
@@ -576,7 +595,11 @@ func (h *EnterpriseHandler) BlockLimitManual(c *fiber.Ctx) error {
 
 	uid := middleware.UserID(c)
 	cl := middleware.ClaimsFrom(c)
-	writeAudit(c.Context(), h.Pool, uid, cl.Email, "LIMITS_MANUAL_BLOCK", "limits_blocks", req.Identifier, map[string]any{
+	actorEmail := ""
+	if cl != nil {
+		actorEmail = cl.Email
+	}
+	writeAudit(c.Context(), h.Pool, uid, actorEmail, "LIMITS_MANUAL_BLOCK", "limits_blocks", req.Identifier, map[string]any{
 		"ip":            req.IP,
 		"merchant_id":   req.MerchantID,
 		"blocked_until": blockedUntil,

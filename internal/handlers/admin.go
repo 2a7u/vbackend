@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"strconv"
 	"strings"
@@ -648,17 +649,28 @@ func (h *AdminHandler) AdminAdjustWallet(c *fiber.Ctx) error {
 	}
 
 	var req struct {
+		Type   string  `json:"type"`
 		Amount float64 `json:"amount"`
 		Note   string  `json:"note"`
+		Notes  string  `json:"notes"`
 	}
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid JSON body"})
 	}
-	if req.Amount == 0 {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "amount must not be zero"})
+	if math.IsNaN(req.Amount) || math.IsInf(req.Amount, 0) || req.Amount == 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "amount must be a finite non-zero number"})
+	}
+	adjType := strings.ToLower(strings.TrimSpace(req.Type))
+	if adjType == "debit" && req.Amount > 0 {
+		req.Amount = -req.Amount
+	} else if adjType == "credit" && req.Amount < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "credit amount must be positive"})
 	}
 
 	note := strings.TrimSpace(req.Note)
+	if note == "" {
+		note = strings.TrimSpace(req.Notes)
+	}
 	if note == "" {
 		if req.Amount > 0 {
 			note = "شحن رصيد يدوي من الإدارة"
@@ -705,6 +717,20 @@ func (h *AdminHandler) AdminAdjustWallet(c *fiber.Ctx) error {
 			}
 		}
 	} else {
+		var curBal float64
+		var creditLim int64
+		err = tx.QueryRow(c.Context(),
+			`SELECT COALESCE(wallet_balance, 0), COALESCE(credit_limit, 0) FROM users WHERE id = $1 FOR UPDATE`, id,
+		).Scan(&curBal, &creditLim)
+		if err == pgx.ErrNoRows {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+		}
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "could not lock user wallet"})
+		}
+		if curBal+req.Amount < float64(-creditLim) {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "الرصيد غير كافٍ لإتمام الخصم ضمن سقف الائتمان"})
+		}
 		err = tx.QueryRow(c.Context(),
 			`UPDATE users
 			 SET wallet_balance = COALESCE(wallet_balance, 0) + $1,
@@ -712,9 +738,6 @@ func (h *AdminHandler) AdminAdjustWallet(c *fiber.Ctx) error {
 			 WHERE id = $2
 			 RETURNING wallet_balance`, req.Amount, id,
 		).Scan(&newBalance)
-		if err == pgx.ErrNoRows {
-			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
-		}
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "could not update wallet balance"})
 		}
@@ -867,6 +890,9 @@ func (h *AdminHandler) GenerateActivationCodes(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid JSON"})
 	}
+	if req.PriceIQD < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "price_iqd must be >= 0"})
+	}
 	if req.PlanName == "" {
 		req.PlanName = "سوبر اقتصادي"
 	}
@@ -880,27 +906,44 @@ func (h *AdminHandler) GenerateActivationCodes(c *fiber.Ctx) error {
 		req.Count = 50
 	}
 
+	tx, err := h.Pool.Begin(c.Context())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	defer tx.Rollback(c.Context())
+
 	codes := make([]fiber.Map, 0, req.Count)
 	for i := 0; i < req.Count; i++ {
 		code := fmt.Sprintf("VENUS-%dD-%s", req.DurationDays, strings.ToUpper(uuid.New().String()[:8]))
 		var id int64
-		err := h.Pool.QueryRow(c.Context(),
+		var createdAt time.Time
+		err := tx.QueryRow(c.Context(),
 			`INSERT INTO activation_codes (code, plan_name, duration_days, price_iqd, is_used, created_at)
 			 VALUES ($1, $2, $3, $4, FALSE, now())
-			 RETURNING id`, code, req.PlanName, req.DurationDays, req.PriceIQD,
-		).Scan(&id)
-		if err == nil {
-			codes = append(codes, fiber.Map{
-				"id":            id,
-				"code":          code,
-				"plan_name":     req.PlanName,
-				"duration_days": req.DurationDays,
-				"price_iqd":     req.PriceIQD,
-				"is_used":       false,
-				"created_at":    time.Now(),
-			})
+			 RETURNING id, created_at`, code, req.PlanName, req.DurationDays, req.PriceIQD,
+		).Scan(&id, &createdAt)
+		if err != nil {
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "فشل توليد الأكواد: " + err.Error()})
 		}
+		codes = append(codes, fiber.Map{
+			"id":            id,
+			"code":          code,
+			"plan_name":     req.PlanName,
+			"duration_days": req.DurationDays,
+			"price_iqd":     req.PriceIQD,
+			"is_used":       false,
+			"created_at":    createdAt,
+		})
 	}
+	if err := tx.Commit(c.Context()); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "commit failed"})
+	}
+
+	h.audit(c, "GENERATE_ACTIVATION_CODES", "activation_codes", req.PlanName, map[string]any{
+		"count":         len(codes),
+		"duration_days": req.DurationDays,
+		"price_iqd":     req.PriceIQD,
+	})
 
 	return c.JSON(fiber.Map{
 		"success": true,
@@ -1244,6 +1287,76 @@ func (h *AdminHandler) AdminManageSubscription(c *fiber.Ctx) error {
 		"plan_name":            updatedPlan,
 		"subscription_ends_at": updatedEndsAt,
 		"status":               updatedStatus,
+	})
+}
+
+// LockUserDevice binds or unbinds a subscriber's account to their registered device fingerprint.
+// POST /api/admin/users/:id/lock-device
+func (h *AdminHandler) LockUserDevice(c *fiber.Ctx) error {
+	id, err := paramID(c)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid user id"})
+	}
+	var req struct {
+		IsLocked *bool `json:"is_locked"`
+		Locked   *bool `json:"locked"`
+	}
+	_ = c.BodyParser(&req)
+
+	locked := true
+	if req.IsLocked != nil {
+		locked = *req.IsLocked
+	} else if req.Locked != nil {
+		locked = *req.Locked
+	}
+
+	res, err := h.Pool.Exec(c.Context(),
+		`UPDATE users SET is_device_locked = $1, updated_at = now() WHERE id = $2`,
+		locked, id,
+	)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if res.RowsAffected() == 0 {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+	}
+
+	h.audit(c, "LOCK_DEVICE", "user", itoa(id), map[string]any{"is_device_locked": locked})
+	return c.JSON(fiber.Map{
+		"success":          true,
+		"user_id":          id,
+		"is_device_locked": locked,
+		"message":          "تم تحديث حالة قيد الجهاز بنجاح",
+	})
+}
+
+// ResetUserDevice clears the registered device fingerprint and unlocks the subscriber account.
+// POST /api/admin/users/:id/reset-device
+func (h *AdminHandler) ResetUserDevice(c *fiber.Ctx) error {
+	id, err := paramID(c)
+	if err != nil || id <= 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid user id"})
+	}
+
+	res, err := h.Pool.Exec(c.Context(),
+		`UPDATE users SET device_id = '', device_model = '', is_device_locked = FALSE, updated_at = now() WHERE id = $1`,
+		id,
+	)
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if res.RowsAffected() == 0 {
+		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+	}
+
+	h.audit(c, "RESET_DEVICE", "user", itoa(id), map[string]any{"reset_at": time.Now()})
+	if h.Hub != nil {
+		h.Hub.Broadcast(id, "device_reset", fiber.Map{"user_id": id})
+	}
+	return c.JSON(fiber.Map{
+		"success": true,
+		"user_id": id,
+		"message": "تم إعادة تعيين بصمة الجهاز وفك القفل بنجاح",
 	})
 }
 

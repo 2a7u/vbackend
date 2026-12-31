@@ -3,6 +3,7 @@ package bi
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"runtime"
 	"time"
 
@@ -141,93 +142,108 @@ func (s *Service) GetServerHealth(ctx context.Context) ServerHealth {
 	return health
 }
 
-// GenerateFullBackup creates a structured JSON backup of key business tables.
-// All voucher PINs remain strictly encrypted in ciphertext (AES-256-GCM) with ZERO plaintext.
+// GenerateFullBackup creates a structured JSON backup of ALL core operational tables.
+// Password hashes are excluded and voucher PINs remain strictly encrypted (AES-256-GCM) with ZERO plaintext.
 func (s *Service) GenerateFullBackup(ctx context.Context) ([]byte, error) {
 	backup := make(map[string]any)
 	backup["generated_at"] = time.Now().UTC().Format(time.RFC3339)
-	backup["platform"] = "VENUS POS Enterprise"
-	backup["version"] = "2.0-Enterprise"
+	backup["platform"] = "VENUS POS"
+	backup["version"] = "2.1"
 
-	// 1. Users
-	uRows, err := s.Pool.Query(ctx,
-		`SELECT id, email, full_name, store_name, phone, role, is_approved, wallet_balance, credit_limit, status, plan_name, subscription_ends_at, created_at
-		 FROM users ORDER BY id ASC`,
-	)
-	if err == nil {
-		defer uRows.Close()
-		var users []map[string]any
-		for uRows.Next() {
-			var u struct {
-				ID            int64      `json:"id"`
-				Email         string     `json:"email"`
-				FullName      string     `json:"full_name"`
-				StoreName     string     `json:"store_name"`
-				Phone         string     `json:"phone"`
-				Role          string     `json:"role"`
-				IsApproved    bool       `json:"is_approved"`
-				WalletBalance float64    `json:"wallet_balance"`
-				CreditLimit   int64      `json:"credit_limit"`
-				Status        string     `json:"status"`
-				PlanName      string     `json:"plan_name"`
-				EndsAt        *time.Time `json:"subscription_ends_at"`
-				CreatedAt     time.Time  `json:"created_at"`
-			}
-			if err := uRows.Scan(&u.ID, &u.Email, &u.FullName, &u.StoreName, &u.Phone, &u.Role, &u.IsApproved, &u.WalletBalance, &u.CreditLimit, &u.Status, &u.PlanName, &u.EndsAt, &u.CreatedAt); err == nil {
-				users = append(users, map[string]any{
-					"id":             u.ID,
-					"email":          u.Email,
-					"full_name":      u.FullName,
-					"store_name":     u.StoreName,
-					"phone":          u.Phone,
-					"role":           u.Role,
-					"wallet_balance": int64(u.WalletBalance),
-					"credit_limit":   u.CreditLimit,
-					"status":         u.Status,
-					"plan_name":      u.PlanName,
-					"ends_at":        u.EndsAt,
-					"created_at":     u.CreatedAt,
-				})
-			}
-		}
-		backup["users"] = users
+	if s.Pool == nil {
+		return json.MarshalIndent(backup, "", "  ")
 	}
 
-	// 2. Encrypted Vouchers (PIN is encrypted; never plaintext)
-	vRows, err := s.Pool.Query(ctx,
-		`SELECT id, brand_id, voucher_id, serial_number, pin_encrypted, nonce, key_version, pin_hmac, cost_price, selling_price, status, is_sold, created_at
-		 FROM vouchers_vault ORDER BY id ASC`,
-	)
-	if err == nil {
-		defer vRows.Close()
-		var vouchers []map[string]any
-		for vRows.Next() {
-			var id int64
-			var brandID, vID, sn, encPin, nonce, pinHmac, status string
-			var kVer int
-			var cost, sell int64
-			var isSold bool
-			var cAt time.Time
-			if err := vRows.Scan(&id, &brandID, &vID, &sn, &encPin, &nonce, &kVer, &pinHmac, &cost, &sell, &status, &isSold, &cAt); err == nil {
-				vouchers = append(vouchers, map[string]any{
-					"id":            id,
-					"brand_id":      brandID,
-					"voucher_id":    vID,
-					"serial_number": sn,
-					"pin_encrypted": encPin,
-					"nonce":         nonce,
-					"key_version":   kVer,
-					"pin_hmac":      pinHmac,
-					"cost_price":    cost,
-					"selling_price": sell,
-					"status":        status,
-					"is_sold":       isSold,
-					"created_at":    cAt,
-				})
-			}
+	tables := []struct {
+		key   string
+		query string
+	}{
+		{
+			key: "users",
+			query: `SELECT id, merchant_id, email, full_name, store_name, phone, role, is_approved,
+			               wallet_balance, credit_limit, wallet_status, status, plan_name,
+			               subscription_ends_at, device_id, is_device_locked, created_at, updated_at
+			        FROM users ORDER BY id ASC`,
+		},
+		{
+			key:   "subscriptions",
+			query: `SELECT id, user_id, plan, amount, provider, provider_ref, status, started_at, expires_at, created_at FROM subscriptions ORDER BY id ASC`,
+		},
+		{
+			key:   "activation_codes",
+			query: `SELECT id, code, plan_name, duration_days, price_iqd, is_used, used_by_user_id, used_at, created_at FROM activation_codes ORDER BY id ASC`,
+		},
+		{
+			key:   "zaincash_transactions",
+			query: `SELECT id, user_id, amount, amount_iqd, order_id, transaction_id, msisdn, purpose, order_type, plan_key, plan_name, duration_days, status, created_at, completed_at FROM zaincash_transactions ORDER BY id ASC`,
+		},
+		{
+			key:   "ledger_entries",
+			query: `SELECT id, tx_id, account_id, debit, credit, balance_after, currency, ref_type, ref_id, idempotency_key, prev_hash, hash, created_at FROM ledger_entries ORDER BY id ASC`,
+		},
+		{
+			key:   "digital_cards",
+			query: `SELECT id, category_id, title, category, image_url, buy_price, sell_price, active, created_at, updated_at FROM digital_cards ORDER BY id ASC`,
+		},
+		{
+			// Encrypted PINs ONLY — never export plaintext PIN column
+			key: "vouchers_vault",
+			query: `SELECT id, user_id, brand_id, voucher_id, serial_number, pin_encrypted, nonce, key_version,
+			               pin_hmac, cost_price, selling_price, is_sold, sold_to_user_id, sold_to_store_name,
+			               sold_at, sold_price, status, created_at
+			        FROM vouchers_vault ORDER BY id ASC`,
+		},
+		{
+			key:   "sim_inventory",
+			query: `SELECT id, user_id, barcode, phone_number, operator, batch_name, purchase_price, selling_price, reward, status, created_at, sold_at, updated_at FROM sim_inventory ORDER BY id ASC`,
+		},
+		{
+			key:   "sim_sales",
+			query: `SELECT id, user_id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, client_request_id, is_deleted, created_at, updated_at FROM sim_sales ORDER BY id ASC`,
+		},
+		{
+			key:   "credit_sales",
+			query: `SELECT id, user_id, operator, category, cost_price, selling_price, profit, sold_by_name, client_request_id, is_deleted, created_at FROM credit_sales ORDER BY id ASC`,
+		},
+		{
+			key:   "debt_contracts",
+			query: `SELECT id, user_id, debtor_name, phone, description, sale_type, cost_price, total_amount, paid_amount, status, due_date, monthly_installment_amount, installment_months_count, start_date, first_due_date, notes, last_whatsapp_reminder_at, is_deleted, created_at, updated_at FROM debt_contracts ORDER BY id ASC`,
+		},
+		{
+			key:   "debt_payments",
+			query: `SELECT id, user_id, contract_id, amount, previous_balance, remaining_amount, note, created_at FROM debt_payments ORDER BY id ASC`,
+		},
+		{
+			key:   "store_expenses",
+			query: `SELECT id, user_id, title, amount, category, notes, created_at, updated_at FROM store_expenses ORDER BY id ASC`,
+		},
+	}
+
+	for _, tbl := range tables {
+		items, qErr := s.exportTableRows(ctx, tbl.query)
+		if qErr != nil {
+			return nil, fmt.Errorf("backup %s: %w", tbl.key, qErr)
 		}
-		backup["vouchers_vault_encrypted"] = vouchers
+		backup[tbl.key] = items
 	}
 
 	return json.MarshalIndent(backup, "", "  ")
+}
+
+func (s *Service) exportTableRows(ctx context.Context, selectQuery string) ([]json.RawMessage, error) {
+	rows, err := s.Pool.Query(ctx, fmt.Sprintf(`SELECT row_to_json(r) FROM (%s) r`, selectQuery))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	out := make([]json.RawMessage, 0)
+	for rows.Next() {
+		var raw json.RawMessage
+		if err := rows.Scan(&raw); err != nil {
+			return nil, err
+		}
+		out = append(out, raw)
+	}
+	return out, rows.Err()
 }

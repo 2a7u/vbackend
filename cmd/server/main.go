@@ -25,7 +25,6 @@ import (
 	"venus_backend/internal/guard"
 	"venus_backend/internal/handlers"
 	"venus_backend/internal/idem"
-	"venus_backend/internal/jobs"
 	"venus_backend/internal/ledger"
 	"venus_backend/internal/limits"
 	"venus_backend/internal/middleware"
@@ -153,19 +152,11 @@ func main() {
 		IdemSvc:     idemSvc,
 	}
 
-	// Stage 2: Reliability (jobs, refund, sync)
-	jobsSvc := jobs.NewService(pool)
+	// Stage 2: Reliability (refund, sync)
 	refundSvc := refund.NewService(pool, ledgerSvc)
 	syncSvc := syncPkg.NewService(pool)
 
-	jobsSvc.RegisterHandler("zaincash_poll", func(ctx context.Context, job *jobs.Job) error {
-		// ZainCash poll handler checking status with backoff
-		return nil
-	})
-	jobsSvc.Start(5 * time.Second)
-	defer jobsSvc.Stop()
-
-	jobsAndRefundH := handlers.NewJobsAndRefundHandler(jobsSvc, refundSvc)
+	refundH := handlers.NewRefundHandler(refundSvc)
 	syncH := &handlers.SyncHandler{Pool: pool, Hub: hub, SyncSvc: syncSvc}
 
 	subSvc := subscribers.NewService(pool, hub, jwtSecret, ledgerSvc)
@@ -215,18 +206,17 @@ func main() {
 	api := app.Group("/api")
 	api.Use(limitsSvc.Middleware(120, 4.0))
 
-	// Public app config & banners
+	// Public app config, banners & release metadata
 	api.Get("/app-config", enterpriseH.GetPublicAppConfig)
 	api.Get("/banners", enterpriseH.GetPublicAppConfig)
+	api.Get("/app-release", handleAppRelease)
 
 	// Public auth endpoints.
 	api.Post("/auth/login", authH.Login)
 	api.Post("/auth/register", authH.Register)
 
-	// Unified authoritative sync state (public fallback to UID 1 or header-based UID).
-	api.Get("/sync/state", syncH.GetSyncState)
+	// Public subscription plans catalog.
 	api.Get("/subscriptions/plans", authH.GetSubscriptionPlans)
-	api.Post("/subscriptions/redeem-code", authH.RedeemActivationCode)
 
 	// Public ZainCash browser, webhook, and payment endpoints (NO Authorization header required).
 	api.Post("/payments/zaincash/init", zainH.InitZainCash)
@@ -245,12 +235,11 @@ func main() {
 	auth.Put("/auth/credentials", authH.ChangeCredentials)
 	auth.Get("/sync/state", syncH.GetSyncState)
 	auth.Get("/sync", syncH.GetDelta)
-	auth.Post("/refund", idempotencyMw, jobsAndRefundH.PostRefund)
+	auth.Post("/refund", idempotencyMw, refundH.PostRefund)
 	auth.Get("/tills/active", stage4H.GetActiveShift)
 	auth.Post("/tills/open", stage4H.OpenShift)
 	auth.Post("/tills/close", stage4H.CloseShift)
 	auth.Post("/subscriptions/redeem-code", authH.RedeemActivationCode)
-	auth.Post("/payments/zaincash/confirm", zainH.ConfirmInAppZainCash)
 
 	auth.Get("/sims", simH.ListSims)
 	auth.Post("/sims", simH.AddSims)
@@ -278,10 +267,10 @@ func main() {
 
 	auth.Get("/announcements", announcementsH.ListAnnouncements)
 
-	// Encrypted Voucher Vault
-	auth.Post("/vouchers/upload", vouchersH.UploadVouchers)
+	// Encrypted Voucher Vault (upload restricted to admins only)
+	auth.Post("/vouchers/upload", middleware.AdminOnly(), vouchersH.UploadVouchers)
 	auth.Get("/vouchers", vouchersH.GetVouchers)
-	auth.Post("/vouchers/dispense", idempotencyMw, vouchersH.DispenseVoucher)
+	auth.Post("/vouchers/dispense", vouchersH.DispenseVoucher)
 	auth.Get("/pricing/my-price/:productId", fintechH.ResolveSubscriberPrice)
 
 	// Admin-only area.
@@ -368,10 +357,12 @@ func main() {
 	auth.Post("/credit/sales", simH.AddCreditSale)
 	auth.Get("/credit/sales", simH.ListCreditSales)
 
-	// Phase 3: CRM & Lifecycle
+	// Phase 3: CRM, Device Controls & Lifecycle
 	admin.Get("/subscribers/:id/360", enterpriseH.GetSubscriber360)
 	admin.Post("/subscribers/bulk/preview", enterpriseH.BulkSubscribersPreview)
 	admin.Post("/subscribers/bulk/execute", enterpriseH.BulkSubscribersExecute)
+	admin.Post("/users/:id/lock-device", adminH.LockUserDevice)
+	admin.Post("/users/:id/reset-device", adminH.ResetUserDevice)
 	admin.Post("/users/:id/kick-sessions", enterpriseH.KickSessions)
 	admin.Post("/users/:id/impersonate", enterpriseH.ImpersonateSubscriber)
 
@@ -404,16 +395,13 @@ func main() {
 	admin.Post("/limits/unblock/:id", enterpriseH.UnblockLimit)
 	admin.Post("/limits/block", enterpriseH.BlockLimitManual)
 
-	// Stage 2: Reliability (Jobs & Dead Queue)
-	admin.Get("/jobs/dead", jobsAndRefundH.ListDeadJobs)
-	admin.Post("/jobs/:id/retry", jobsAndRefundH.RetryDeadJob)
-
-	// R5B: domain-isolated web console hosting:
-	// - console.urukiq.com: serves Native Go Admin Console (embedded console.html)
-	// - vapi.urukiq.com: API only (returns status JSON on /, 404 on /console)
+	// Domain-isolated portal & admin console hosting:
+	// - v.urukiq.com: serves Landing (/), Download Center (/download), Admin Console (/console, /admin)
+	// - console.urukiq.com: HTTP 301 redirect to https://v.urukiq.com
+	// - vapi.urukiq.com: API only (returns status JSON on /, 404 on portal/console routes)
 	adminDist := getenv("ADMIN_DIST_DIR", "")
 	registerConsoleRoutes(app, adminDist)
-	log.Printf("domain-isolated routing enabled (console.urukiq.com -> embedded Native Go Console, override: %s)", adminDist)
+	log.Printf("domain-isolated routing enabled (v.urukiq.com -> landing/download/console, console.urukiq.com -> 301, override: %s)", adminDist)
 
 	go func() {
 		log.Printf("VENUS POS backend listening on :%s", port)

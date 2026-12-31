@@ -58,6 +58,18 @@ func (h *VouchersHandler) UploadVouchers(c *fiber.Ctx) error {
 		})
 	}
 
+	if strings.TrimSpace(req.BrandID) == "" || strings.TrimSpace(req.VoucherID) == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   "معرف الشركة ومعرف البطاقة مطلوبان",
+		})
+	}
+	if req.CostPrice < 0 || req.SellingPrice < 0 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   "الأسعار يجب أن لا تكون سالبة",
+		})
+	}
 	if len(req.RawPins) == 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 			"success": false,
@@ -137,7 +149,11 @@ func (h *VouchersHandler) UploadVouchers(c *fiber.Ctx) error {
 		})
 	}
 
-	writeAudit(c.Context(), h.Pool, uid, cl.Email, "VOUCHERS_UPLOAD", "vouchers_vault", req.VoucherID, map[string]any{
+	actorEmail := ""
+	if cl != nil {
+		actorEmail = cl.Email
+	}
+	writeAudit(c.Context(), h.Pool, uid, actorEmail, "VOUCHERS_UPLOAD", "vouchers_vault", req.VoucherID, map[string]any{
 		"brand_id":         req.BrandID,
 		"voucher_id":       req.VoucherID,
 		"succeeded_count":  succeeded,
@@ -296,8 +312,21 @@ func (h *VouchersHandler) DispenseVoucher(c *fiber.Ctx) error {
 		})
 	}
 
+	req.VoucherID = strings.TrimSpace(req.VoucherID)
+	if req.VoucherID == "" {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   "معرف البطاقة مطلوب",
+		})
+	}
 	if req.Quantity <= 0 {
 		req.Quantity = 1
+	}
+	if req.Quantity > 100 {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
+			"success": false,
+			"error":   "الحد الأقصى للكمية في العملية الواحدة هو 100 بطاقة",
+		})
 	}
 
 	vm := h.VaultMgr
@@ -541,7 +570,11 @@ func (h *VouchersHandler) DispenseVoucher(c *fiber.Ctx) error {
 	}
 
 	// Audit PIN reveal WITHOUT logging plaintext PIN
-	writeAudit(c.Context(), h.Pool, uid, cl.Email, "VOUCHER_PIN_REVEAL", "vouchers_vault", req.VoucherID, map[string]any{
+	actorEmail := ""
+	if cl != nil {
+		actorEmail = cl.Email
+	}
+	writeAudit(c.Context(), h.Pool, uid, actorEmail, "VOUCHER_PIN_REVEAL", "vouchers_vault", req.VoucherID, map[string]any{
 		"brand_id":     req.BrandID,
 		"voucher_id":   req.VoucherID,
 		"quantity":     len(resultPins),

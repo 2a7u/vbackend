@@ -2,6 +2,7 @@ package subscribers
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -220,9 +221,10 @@ type BulkFilter struct {
 
 type BulkActionRequest struct {
 	BatchID    uuid.UUID  `json:"batch_id"`
-	ActionType string     `json:"action_type"` // "add_gift_days", "send_notification"
+	ActionType string     `json:"action_type"` // "add_gift_days", "credit_wallet", "send_notification"
 	Filter     BulkFilter `json:"filter"`
 	GiftDays   int        `json:"gift_days"`
+	AmountIQD  int64      `json:"amount_iqd"`
 	Message    string     `json:"message"`
 	DryRun     bool       `json:"dry_run"`
 }
@@ -290,17 +292,32 @@ func (s *Service) ProcessBulkAction(ctx context.Context, adminID int64, req Bulk
 			_, _ = tx.Exec(ctx,
 				`UPDATE users
 				 SET subscription_ends_at = GREATEST(COALESCE(subscription_ends_at, now()), now()) + ($1 || ' days')::interval,
+				     status = 'active',
 				     updated_at = now()
 				 WHERE id = $2`,
 				req.GiftDays, uid,
 			)
+		} else if req.ActionType == "credit_wallet" && req.AmountIQD > 0 {
+			if s.LedgerSvc != nil {
+				idemKey := fmt.Sprintf("bulk_%s_%d", req.BatchID.String(), uid)
+				_, _ = s.LedgerSvc.RecordAdminAdjustment(ctx, tx, uid, req.AmountIQD, adminID, req.Message, idemKey)
+			} else {
+				_, _ = tx.Exec(ctx,
+					`UPDATE users SET wallet_balance = wallet_balance + $1, updated_at = now() WHERE id = $2`,
+					req.AmountIQD, uid,
+				)
+			}
 		}
 	}
 
+	filtersJSON, _ := json.Marshal(map[string]any{
+		"plan":  req.Filter.PlanName,
+		"hours": req.Filter.ExpiringWithinHours,
+	})
 	_, _ = tx.Exec(ctx,
 		`INSERT INTO bulk_actions_log (batch_id, action_type, filters, subscribers_count, status, executed_by)
 		 VALUES ($1, $2, $3, $4, 'completed', $5)`,
-		req.BatchID, req.ActionType, fmt.Sprintf(`{"plan": "%s", "hours": %d}`, req.Filter.PlanName, req.Filter.ExpiringWithinHours),
+		req.BatchID, req.ActionType, string(filtersJSON),
 		len(targetIDs), adminID,
 	)
 
@@ -372,11 +389,15 @@ func (s *Service) CreateImpersonationToken(ctx context.Context, adminID, targetU
 	}
 
 	// Record in audit logs
+	detailsJSON, _ := json.Marshal(map[string]any{
+		"reason":     reason,
+		"expires_in": "1h",
+	})
 	_, _ = s.Pool.Exec(ctx,
 		`INSERT INTO audit_logs (user_id, actor_id, action, entity, entity_id, details)
 		 VALUES ($1, $2, 'impersonation_session_started', 'user', $3, $4)`,
 		targetUserID, adminID, fmt.Sprintf("%d", targetUserID),
-		fmt.Sprintf(`{"reason": "%s", "expires_in": "1h"}`, reason),
+		string(detailsJSON),
 	)
 
 	return token, nil

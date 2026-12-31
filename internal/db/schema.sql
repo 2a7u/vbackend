@@ -736,30 +736,10 @@ CREATE TABLE IF NOT EXISTS subscriber_price_overrides (
 );
 CREATE INDEX IF NOT EXISTS idx_sub_price_overrides ON subscriber_price_overrides (user_id, product_id);
 
--- 2.3 Agent Hierarchy & Commissions
+-- 2.3 Agent Hierarchy Mapping
 ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_agent_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS price_tier_id BIGINT REFERENCES price_tiers(id) ON DELETE SET NULL;
 CREATE INDEX IF NOT EXISTS idx_users_parent_agent ON users (parent_agent_id);
-
-CREATE TABLE IF NOT EXISTS agent_commissions (
-    id                      BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    agent_id                BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    product_id              TEXT NOT NULL DEFAULT '*',
-    commission_type         TEXT NOT NULL DEFAULT 'fixed' CHECK (commission_type IN ('fixed', 'percentage')),
-    commission_value        NUMERIC(10,2) NOT NULL DEFAULT 0 CHECK (commission_value >= 0),
-    commission_basis_points INT NOT NULL DEFAULT 0 CHECK (commission_basis_points >= 0),
-    fixed_amount            BIGINT NOT NULL DEFAULT 0 CHECK (fixed_amount >= 0),
-    cap_to_margin           BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(agent_id, product_id)
-);
-ALTER TABLE agent_commissions ADD COLUMN IF NOT EXISTS commission_basis_points INT NOT NULL DEFAULT 0;
-ALTER TABLE agent_commissions ADD COLUMN IF NOT EXISTS fixed_amount BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE agent_commissions ADD COLUMN IF NOT EXISTS cap_to_margin BOOLEAN NOT NULL DEFAULT TRUE;
-
--- Agent commissions schema (data migration handled via versioned migrations)
-
-CREATE INDEX IF NOT EXISTS idx_agent_commissions_lookup ON agent_commissions (agent_id, product_id);
 
 -- 2.4 Inventory Radar & Thresholds
 CREATE TABLE IF NOT EXISTS category_thresholds (
@@ -796,34 +776,7 @@ CREATE TABLE IF NOT EXISTS bulk_actions_log (
 );
 CREATE INDEX IF NOT EXISTS idx_bulk_actions_batch ON bulk_actions_log (batch_id);
 
--- 4. Coupons & Representative Codes
-CREATE TABLE IF NOT EXISTS coupons (
-    id                          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code                        TEXT NOT NULL UNIQUE,
-    discount_type               TEXT NOT NULL DEFAULT 'percentage' CHECK (discount_type IN ('percentage', 'fixed')),
-    discount_value              BIGINT NOT NULL CHECK (discount_value > 0),
-    max_uses                    INT NOT NULL DEFAULT 100,
-    used_count                  INT NOT NULL DEFAULT 0,
-    max_uses_per_user           INT NOT NULL DEFAULT 1,
-    representative_id           BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    representative_commission_iqd BIGINT NOT NULL DEFAULT 0,
-    expires_at                  TIMESTAMPTZ,
-    is_active                   BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at                  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_coupons_code ON coupons (code);
-
-CREATE TABLE IF NOT EXISTS coupon_redemptions (
-    id                   BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    coupon_id            BIGINT NOT NULL REFERENCES coupons(id) ON DELETE CASCADE,
-    user_id              BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    discount_applied_iqd BIGINT NOT NULL DEFAULT 0,
-    created_at           TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(coupon_id, user_id)
-);
-CREATE INDEX IF NOT EXISTS idx_coupon_redemptions_user ON coupon_redemptions (user_id);
-
--- 5. Remote App Config & Feature Flags
+-- 4. Remote App Config & Feature Flags
 CREATE TABLE IF NOT EXISTS app_config (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     config_key   TEXT NOT NULL UNIQUE,
@@ -856,43 +809,7 @@ CREATE TABLE IF NOT EXISTS app_banners (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- 6. Remote Commands Whitelist & Automation
-CREATE TABLE IF NOT EXISTS remote_commands (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    command_id  UUID NOT NULL UNIQUE,
-    user_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    command     TEXT NOT NULL CHECK (command IN ('force_sync', 'clear_cache', 'pull_diagnostics')),
-    payload     JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status      TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent', 'acked', 'failed', 'expired')),
-    result      JSONB,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at  TIMESTAMPTZ NOT NULL,
-    acked_at    TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS idx_remote_commands_user ON remote_commands (user_id, status);
-
-CREATE TABLE IF NOT EXISTS automation_rules (
-    id                         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    rule_name                  TEXT NOT NULL,
-    trigger_event              TEXT NOT NULL,
-    conditions                 JSONB NOT NULL DEFAULT '{}'::jsonb,
-    actions                    JSONB NOT NULL DEFAULT '{}'::jsonb,
-    is_active                  BOOLEAN NOT NULL DEFAULT TRUE,
-    max_executions_per_target  INT NOT NULL DEFAULT 1,
-    created_at                 TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS automation_executions (
-    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    rule_id          BIGINT NOT NULL REFERENCES automation_rules(id) ON DELETE CASCADE,
-    target_user_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    idempotency_key  TEXT NOT NULL UNIQUE,
-    executed_action  JSONB NOT NULL DEFAULT '{}'::jsonb,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_automation_exec_rule ON automation_executions (rule_id, target_user_id);
-
--- 7. WAF & IP Ban List
+-- 5. WAF & IP Ban List
 CREATE TABLE IF NOT EXISTS ip_rules (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     ip_address     TEXT NOT NULL UNIQUE,
@@ -902,29 +819,6 @@ CREATE TABLE IF NOT EXISTS ip_rules (
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_ip_rules_lookup ON ip_rules (ip_address, rule_type);
-
-CREATE TABLE IF NOT EXISTS webhooks (
-    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    name             TEXT NOT NULL,
-    url              TEXT NOT NULL,
-    events           TEXT[] NOT NULL,
-    secret_token     TEXT NOT NULL DEFAULT '',
-    is_active        BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS webhook_deliveries (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    webhook_id      BIGINT NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
-    event_name      TEXT NOT NULL,
-    payload         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    response_status INT,
-    response_body   TEXT,
-    attempts        INT NOT NULL DEFAULT 1,
-    status          TEXT NOT NULL DEFAULT 'delivered' CHECK (status IN ('delivered', 'failed', 'retrying')),
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_webhook_deliveries_wh ON webhook_deliveries (webhook_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS api_keys (
     id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -940,20 +834,7 @@ CREATE TABLE IF NOT EXISTS api_keys (
 );
 CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys (key_hash);
 
--- 8. Business Intelligence (BI) Materialized Aggregates
-CREATE TABLE IF NOT EXISTS materialized_daily_bi (
-    report_date          DATE PRIMARY KEY,
-    hourly_sales         JSONB NOT NULL DEFAULT '{}'::jsonb,
-    governorate_sales    JSONB NOT NULL DEFAULT '{}'::jsonb,
-    subscription_profit  BIGINT NOT NULL DEFAULT 0,
-    vouchers_profit      BIGINT NOT NULL DEFAULT 0,
-    total_net_profit     BIGINT NOT NULL DEFAULT 0,
-    active_subscribers   INT NOT NULL DEFAULT 0,
-    churned_subscribers  INT NOT NULL DEFAULT 0,
-    updated_at           TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- 9. Enterprise Stage 1: Financial Security (guard, idem, limits)
+-- 6. Enterprise Stage 1: Financial Security (guard, idem, limits)
 CREATE TABLE IF NOT EXISTS guard_settings (
     id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     merchant_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -998,25 +879,8 @@ CREATE TABLE IF NOT EXISTS limits_blocks (
 CREATE INDEX IF NOT EXISTS idx_limits_blocks_active ON limits_blocks (ip, merchant_id, blocked_until);
 
 -- -----------------------------------------------------------------------------
--- Stage 2: Reliability (jobs, refund, sync)
+-- Stage 2: Reliability (refund, delta sync)
 -- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS jobs (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    kind          TEXT NOT NULL,
-    payload       JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status        TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'processing', 'completed', 'failed', 'dead')),
-    attempts      INT NOT NULL DEFAULT 0,
-    max_attempts  INT NOT NULL DEFAULT 10,
-    next_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_error    TEXT NOT NULL DEFAULT '',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_jobs_pending ON jobs (status, next_at) WHERE status = 'pending';
-CREATE INDEX IF NOT EXISTS idx_jobs_dead ON jobs (status, created_at) WHERE status = 'dead';
-CREATE INDEX IF NOT EXISTS idx_jobs_merchant ON jobs (merchant_id, status);
-
 CREATE TABLE IF NOT EXISTS sync_tombstones (
     id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     merchant_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1038,152 +902,9 @@ CREATE INDEX IF NOT EXISTS idx_debt_contracts_sync ON debt_contracts (user_id, u
 ALTER TABLE store_expenses ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
 CREATE INDEX IF NOT EXISTS idx_store_expenses_sync ON store_expenses (user_id, updated_at);
 
-CREATE OR REPLACE VIEW sims AS
-    SELECT id, user_id, barcode, COALESCE(phone_number, '') AS phone_number,
-           ''::text AS serial_number, operator, 'prepaid'::text AS sim_type,
-           purchase_price AS buy_price, selling_price AS sell_price,
-           (status = 'sold') AS is_sold, created_at, COALESCE(updated_at, created_at) AS updated_at
-    FROM sim_inventory;
-
-CREATE OR REPLACE VIEW sales AS
-    SELECT id, user_id, COALESCE(sim_id, 0) AS sim_id, barcode,
-           ''::text AS phone_number, operator, selling_price AS sale_price,
-           purchase_price AS cost_price, profit,
-           ''::text AS customer_name, ''::text AS customer_phone,
-           false AS is_credit, created_at, COALESCE(updated_at, created_at) AS updated_at
-    FROM sim_sales;
-
-CREATE OR REPLACE VIEW debts AS
-    SELECT id, user_id, debtor_name AS customer_name, phone AS customer_phone,
-           total_amount, paid_amount, (total_amount - paid_amount) AS remaining_amount,
-           (status = 'completed') AS is_paid, due_date, created_at, COALESCE(updated_at, created_at) AS updated_at
-    FROM debt_contracts;
-
-CREATE OR REPLACE VIEW expenses AS
-    SELECT id, user_id, category, amount,
-           (title || ' ' || notes) AS description, created_at, COALESCE(updated_at, created_at) AS updated_at
-    FROM store_expenses;
-
 -- -----------------------------------------------------------------------------
--- Stage 3: Receipts, Notifications, Reports (seal, notify, reports)
+-- Stage 4: Cashier Till Shifts
 -- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS seal_tokens (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    token         TEXT NOT NULL UNIQUE,
-    receipt_type  TEXT NOT NULL DEFAULT 'voucher',
-    receipt_id    TEXT NOT NULL,
-    amount        BIGINT NOT NULL CHECK (amount >= 0),
-    signature     TEXT NOT NULL,
-    issued_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    expires_at    TIMESTAMPTZ,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_seal_tokens_token ON seal_tokens (token);
-CREATE INDEX IF NOT EXISTS idx_seal_tokens_merchant ON seal_tokens (merchant_id, receipt_type, receipt_id);
-
-CREATE TABLE IF NOT EXISTS notify_channels (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL DEFAULT 0,
-    channel_type  TEXT NOT NULL CHECK (channel_type IN ('telegram', 'whatsapp', 'sms', 'push')),
-    config        JSONB NOT NULL DEFAULT '{}'::jsonb,
-    priority      INT NOT NULL DEFAULT 1,
-    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_notify_channels_lookup ON notify_channels (merchant_id, is_active, priority ASC);
-
-CREATE TABLE IF NOT EXISTS notify_logs (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL DEFAULT 0,
-    event_type    TEXT NOT NULL,
-    channel_used  TEXT NOT NULL,
-    recipient     TEXT NOT NULL DEFAULT '',
-    status        TEXT NOT NULL CHECK (status IN ('sent', 'failed', 'fallback')),
-    error         TEXT NOT NULL DEFAULT '',
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_notify_logs_event ON notify_logs (event_type, created_at DESC);
-
-CREATE TABLE IF NOT EXISTS daily_reports (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL DEFAULT 0,
-    report_date   DATE NOT NULL,
-    total_sales   BIGINT NOT NULL DEFAULT 0,
-    total_profit  BIGINT NOT NULL DEFAULT 0,
-    total_debts   BIGINT NOT NULL DEFAULT 0,
-    active_sims   INT NOT NULL DEFAULT 0,
-    pdf_path      TEXT NOT NULL DEFAULT '',
-    sent_at       TIMESTAMPTZ,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (merchant_id, report_date)
-);
-CREATE INDEX IF NOT EXISTS idx_daily_reports_date ON daily_reports (merchant_id, report_date DESC);
-
--- -----------------------------------------------------------------------------
--- Stage 4: Growth & Governance (rewards, restock, risk, forecast, tills, api, surge)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS rewards_rules (
-    id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id       BIGINT NOT NULL DEFAULT 0,
-    title             TEXT NOT NULL,
-    target_sales_iqd  BIGINT NOT NULL CHECK (target_sales_iqd > 0),
-    reward_amount_iqd BIGINT NOT NULL CHECK (reward_amount_iqd > 0),
-    period_type       TEXT NOT NULL DEFAULT 'weekly' CHECK (period_type IN ('daily', 'weekly', 'monthly')),
-    is_active         BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS rewards_ledger (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    rule_id            BIGINT NOT NULL REFERENCES rewards_rules(id) ON DELETE CASCADE,
-    period_key         TEXT NOT NULL,
-    achieved_sales_iqd BIGINT NOT NULL,
-    reward_amount_iqd  BIGINT NOT NULL,
-    ledger_tx_id       TEXT NOT NULL,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (merchant_id, rule_id, period_key)
-);
-CREATE INDEX IF NOT EXISTS idx_rewards_ledger_merchant ON rewards_ledger (merchant_id, period_key);
-
-CREATE TABLE IF NOT EXISTS restock_providers (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL DEFAULT 0,
-    name          TEXT NOT NULL,
-    provider_type TEXT NOT NULL DEFAULT 'mock' CHECK (provider_type IN ('mock', 'asiacell_b2b', 'zain_direct', 'external_http')),
-    config        JSONB NOT NULL DEFAULT '{}'::jsonb,
-    is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
-CREATE TABLE IF NOT EXISTS restock_orders (
-    id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    provider_id       BIGINT NOT NULL REFERENCES restock_providers(id) ON DELETE CASCADE,
-    item_id           TEXT NOT NULL,
-    quantity          INT NOT NULL CHECK (quantity > 0),
-    status            TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'ordered', 'completed', 'failed')),
-    external_order_id TEXT NOT NULL DEFAULT '',
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_restock_orders_merchant ON restock_orders (merchant_id, status);
-
-CREATE TABLE IF NOT EXISTS risk_profiles (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE UNIQUE,
-    risk_score         INT NOT NULL DEFAULT 0 CHECK (risk_score >= 0 AND risk_score <= 100),
-    velocity_count     INT NOT NULL DEFAULT 0,
-    failed_auth_count  INT NOT NULL DEFAULT 0,
-    suspicious_flags   JSONB NOT NULL DEFAULT '[]'::jsonb,
-    is_auto_frozen     BOOLEAN NOT NULL DEFAULT FALSE,
-    last_evaluated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_risk_profiles_score ON risk_profiles (risk_score DESC);
-
 CREATE TABLE IF NOT EXISTS tills_shifts (
     id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     merchant_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -1199,31 +920,6 @@ CREATE TABLE IF NOT EXISTS tills_shifts (
     note           TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_tills_shifts_active ON tills_shifts (merchant_id, cashier_id, status);
-
-CREATE TABLE IF NOT EXISTS api_keys_v2 (
-    id                    BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id           BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    label                 TEXT NOT NULL,
-    key_hash              TEXT NOT NULL UNIQUE,
-    prefix                TEXT NOT NULL,
-    scopes                TEXT[] NOT NULL DEFAULT '{"read"}',
-    rate_limit_per_minute INT NOT NULL DEFAULT 60,
-    usage_count           BIGINT NOT NULL DEFAULT 0,
-    last_used_at          TIMESTAMPTZ,
-    is_active             BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at            TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_api_keys_v2_lookup ON api_keys_v2 (key_hash, is_active);
-
-CREATE TABLE IF NOT EXISTS surge_config (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id        BIGINT NOT NULL DEFAULT 0,
-    is_enabled         BOOLEAN NOT NULL DEFAULT FALSE,
-    multiplier_percent INT NOT NULL DEFAULT 0 CHECK (multiplier_percent >= 0),
-    max_cap_percent    INT NOT NULL DEFAULT 15 CHECK (max_cap_percent >= 0 AND max_cap_percent <= 50),
-    reason             TEXT NOT NULL DEFAULT '',
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-);
 
 
 

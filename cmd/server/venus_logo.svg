@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="venusBg" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#CBF3F0"/>
+    </linearGradient>
+    <linearGradient id="venusSea" x1="112" y1="128" x2="268" y2="396" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2EC4B6"/>
+      <stop offset="100%" stop-color="#1FA396"/>
+    </linearGradient>
+    <linearGradient id="venusAmber" x1="256" y1="396" x2="392" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9F1C"/>
+      <stop offset="100%" stop-color="#FFBF69"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded-square badge -->
+  <rect x="20" y="20" width="472" height="472" rx="112" ry="112" fill="url(#venusBg)" stroke="#2EC4B6" stroke-opacity="0.30" stroke-width="10"/>
+
+  <!-- Geometric V - right ascending arm (Amber Glow -> Honey Bronze) -->
+  <path d="M256 380 L368 144" fill="none" stroke="url(#venusAmber)" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Geometric V - left descending arm (Light Sea Green) -->
+  <path d="M132 144 L256 380" fill="none" stroke="url(#venusSea)" stroke-width="64" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Fintech signal pulse arcs above top-right spark -->
+  <path d="M398 92 A46 46 0 0 1 444 138" fill="none" stroke="#FFBF69" stroke-width="11" stroke-linecap="round"/>
+  <path d="M398 66 A72 72 0 0 1 470 138" fill="none" stroke="#2EC4B6" stroke-width="9" stroke-linecap="round" stroke-opacity="0.82"/>
+
+  <!-- 4-point fintech spark diamond at right tip -->
+  <path d="M368 88 L379 119 L410 130 L379 141 L368 172 L357 141 L326 130 L357 119 Z" fill="#FF9F1C"/>
+  <circle cx="368" cy="130" r="8" fill="#FFFFFF"/>
+</svg>

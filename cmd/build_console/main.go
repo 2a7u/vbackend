@@ -57,6 +57,19 @@ func main() {
 	if err := os.WriteFile(outPath, []byte(sb.String()), 0644); err != nil {
 		panic(err)
 	}
-
 	fmt.Printf("Generated console.html successfully! Size: %d bytes\n", sb.Len())
+
+	landingHTML := BuildLandingHTML()
+	landingPath := filepath.Join("cmd", "server", "landing.html")
+	if err := os.WriteFile(landingPath, []byte(landingHTML), 0644); err != nil {
+		panic(err)
+	}
+	fmt.Printf("Generated landing.html successfully! Size: %d bytes\n", len(landingHTML))
+
+	downloadHTML := BuildDownloadHTML()
+	downloadPath := filepath.Join("cmd", "server", "download.html")
+	if err := os.WriteFile(downloadPath, []byte(downloadHTML), 0644); err != nil {
+		panic(err)
+	}
+	fmt.Printf("Generated download.html successfully! Size: %d bytes\n", len(downloadHTML))
 }

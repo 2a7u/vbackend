@@ -83,7 +83,8 @@ func (h *WSHub) Handler(jwtSecret string) fiber.Handler {
 			return
 		}
 		userID := claims.UserID
-		if claims.Role == "admin" {
+		role := strings.ToLower(strings.TrimSpace(claims.Role))
+		if role == "admin" || role == "superadmin" || role == "super_admin" || role == "platform_admin" {
 			userID = 0 // admins receive cross-subscriber admin events
 		}
 

@@ -146,4 +146,40 @@ func TestJWTQueryTokenAndCookieAndAdminOnly(t *testing.T) {
 	if respBad.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected 401 Unauthorized for invalid ?token=, got %d", respBad.StatusCode)
 	}
+
+	// 7. Spoofed X-User-Id + X-User-Email WITHOUT JWT -> MUST be 401 Unauthorized
+	reqSpoof := httptest.NewRequest(http.MethodGet, "/api/admin/export/subscribers", nil)
+	reqSpoof.Header.Set("X-User-Id", "1")
+	reqSpoof.Header.Set("X-User-Email", "mahmoudraheem76@gmail.com")
+	respSpoof, err := app.Test(reqSpoof, 2000)
+	if err != nil {
+		t.Fatalf("spoof header request err: %v", err)
+	}
+	if respSpoof.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("CRITICAL: spoofed X-User-Id/X-User-Email bypassed JWT middleware! got %d", respSpoof.StatusCode)
+	}
+
+	// 8. /api/auth/me MUST require JWT (regression test for /api/auth/ prefix bypass)
+	authApp := fiber.New()
+	authGroup := authApp.Group("/api", middleware.JWT(secret))
+	authGroup.Get("/auth/me", func(c *fiber.Ctx) error {
+		return c.Status(http.StatusOK).JSON(fiber.Map{"uid": middleware.UserID(c)})
+	})
+	reqMeNoAuth := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+	respMeNoAuth, err := authApp.Test(reqMeNoAuth, 2000)
+	if err != nil {
+		t.Fatalf("auth/me unauth request err: %v", err)
+	}
+	if respMeNoAuth.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 Unauthorized on /api/auth/me without JWT, got %d", respMeNoAuth.StatusCode)
+	}
+	reqMeAuth := httptest.NewRequest(http.MethodGet, "/api/auth/me", nil)
+	reqMeAuth.Header.Set("Authorization", "Bearer "+adminJWT)
+	respMeAuth, err := authApp.Test(reqMeAuth, 2000)
+	if err != nil {
+		t.Fatalf("auth/me auth request err: %v", err)
+	}
+	if respMeAuth.StatusCode != http.StatusOK {
+		t.Fatalf("expected 200 OK on /api/auth/me with valid JWT, got %d", respMeAuth.StatusCode)
+	}
 }

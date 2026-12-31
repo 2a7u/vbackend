@@ -98,4 +98,28 @@ func TestZainCashPublicRoutesNoAuth(t *testing.T) {
 		body, _ := io.ReadAll(respProt.Body)
 		t.Fatalf("expected HTTP 401 for protected route, got %d: %s", respProt.StatusCode, string(body))
 	}
+
+	// 5. XSS escaping check on CheckoutZainCash HTML
+	reqXSS := httptest.NewRequest(http.MethodGet, "/api/zaincash/checkout?tx=%3Cscript%3Ealert(1)%3C/script%3E&order=ord%22%3E&amount=25000", nil)
+	respXSS, err := app.Test(reqXSS, 2000)
+	if err != nil {
+		t.Fatalf("app.Test XSS error: %v", err)
+	}
+	xssBody, _ := io.ReadAll(respXSS.Body)
+	if strings.Contains(string(xssBody), "<script>alert(1)</script>") {
+		t.Fatalf("XSS vulnerability: unescaped <script> tag reflected in checkout HTML!")
+	}
+
+	// 6. ConfirmInAppZainCash rejects amount <= 0 with HTTP 400
+	api.Post("/payments/zaincash/confirm", zainH.ConfirmInAppZainCash)
+	reqConfirmBad := httptest.NewRequest(http.MethodPost, "/api/payments/zaincash/confirm", bytes.NewBufferString(`{"amount":-5000,"purpose":"wallet_topup"}`))
+	reqConfirmBad.Header.Set("Content-Type", "application/json")
+	respConfirmBad, err := app.Test(reqConfirmBad, 2000)
+	if err != nil {
+		t.Fatalf("app.Test confirm error: %v", err)
+	}
+	if respConfirmBad.StatusCode != http.StatusBadRequest {
+		body, _ := io.ReadAll(respConfirmBad.Body)
+		t.Fatalf("expected HTTP 400 for negative amount in confirm, got %d: %s", respConfirmBad.StatusCode, string(body))
+	}
 }

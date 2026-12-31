@@ -206,11 +206,11 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	planName := "مشترك تجريبي"
 	approved := true
 	status := "active"
-	trialInterval := "2 days"
+	trialDays := "2"
 	if h.SuperAdminEmail != "" && req.Email == strings.ToLower(strings.TrimSpace(h.SuperAdminEmail)) {
 		role = "admin"
 		planName = "vip"
-		trialInterval = "3650 days"
+		trialDays = "3650"
 	}
 
 	var (
@@ -220,11 +220,11 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 	)
 	err = h.Pool.QueryRow(c.Context(),
 		`INSERT INTO users (email, password_hash, full_name, store_name, phone, role, is_approved, status, plan_name, subscription_ends_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + interval '`+trialInterval+`')
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now() + ($10 || ' days')::interval)
 		 ON CONFLICT (email) DO NOTHING
 		 RETURNING id, COALESCE(merchant_id::text, ''), subscription_ends_at`,
 		req.Email, hash, strings.TrimSpace(req.FullName), strings.TrimSpace(req.StoreName),
-		strings.TrimSpace(req.Phone), role, approved, status, planName,
+		strings.TrimSpace(req.Phone), role, approved, status, planName, trialDays,
 	).Scan(&id, &merchantID, &subscriptionEndsAt)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusConflict).JSON(fiber.Map{"error": "email already registered"})
@@ -233,7 +233,10 @@ func (h *AuthHandler) Register(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
 
-	token, _ := middleware.SignTokenWithMerchant(h.JWTSecret, id, req.Email, role, merchantID, h.TokenTTL)
+	token, terr := middleware.SignTokenWithMerchant(h.JWTSecret, id, req.Email, role, merchantID, h.TokenTTL)
+	if terr != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "could not sign token"})
+	}
 
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{
 		"token": token,
@@ -456,7 +459,8 @@ func (h *AuthHandler) AdminChangeUserCredentials(c *fiber.Ctx) error {
 func (h *AuthHandler) ListUsers(c *fiber.Ctx) error {
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, email, full_name, store_name, phone, role, is_approved, created_at, avatar_url, address, wallet_balance,
-		        COALESCE(status, 'active'), COALESCE(plan_name, 'مشترك تجريبي'), subscription_ends_at
+		        COALESCE(status, 'active'), COALESCE(plan_name, 'مشترك تجريبي'), subscription_ends_at,
+		        COALESCE(device_id, ''), COALESCE(is_device_locked, FALSE)
 		 FROM users ORDER BY created_at DESC`)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
@@ -466,22 +470,24 @@ func (h *AuthHandler) ListUsers(c *fiber.Ctx) error {
 	users := make([]fiber.Map, 0)
 	for rows.Next() {
 		var (
-			id        int64
-			email     string
-			fullName  string
-			storeName string
-			phone     string
-			role      string
-			approved  bool
-			createdAt time.Time
-			avatarURL string
-			address   string
-			walletBal float64
-			status    string
-			planName  string
-			endsAt    *time.Time
+			id             int64
+			email          string
+			fullName       string
+			storeName      string
+			phone          string
+			role           string
+			approved       bool
+			createdAt      time.Time
+			avatarURL      string
+			address        string
+			walletBal      float64
+			status         string
+			planName       string
+			endsAt         *time.Time
+			deviceID       string
+			isDeviceLocked bool
 		)
-		if err := rows.Scan(&id, &email, &fullName, &storeName, &phone, &role, &approved, &createdAt, &avatarURL, &address, &walletBal, &status, &planName, &endsAt); err != nil {
+		if err := rows.Scan(&id, &email, &fullName, &storeName, &phone, &role, &approved, &createdAt, &avatarURL, &address, &walletBal, &status, &planName, &endsAt, &deviceID, &isDeviceLocked); err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "scan error: " + err.Error()})
 		}
 		users = append(users, fiber.Map{
@@ -489,6 +495,7 @@ func (h *AuthHandler) ListUsers(c *fiber.Ctx) error {
 			"phone": phone, "role": role, "is_approved": approved, "created_at": createdAt,
 			"avatar_url": avatarURL, "address": address, "wallet_balance": walletBal,
 			"status": status, "plan_name": planName, "subscription_ends_at": endsAt,
+			"device_id": deviceID, "is_device_locked": isDeviceLocked,
 		})
 	}
 	return c.JSON(users)
@@ -524,7 +531,7 @@ func (h *AuthHandler) RedeemActivationCode(c *fiber.Ctx) error {
 
 	uid := middleware.UserID(c)
 	if uid <= 0 {
-		uid = 1
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "يجب تسجيل الدخول لتفعيل الكود"})
 	}
 
 	if h.LimitsSvc != nil {
