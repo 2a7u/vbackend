@@ -19,7 +19,10 @@
       if (!dateStr) return '—';
       try {
         const d = new Date(dateStr);
-        return d.toLocaleString('ar-IQ', { timeZone: 'Asia/Baghdad', hour12: true });
+        if (isNaN(d.getTime())) return String(dateStr);
+        const datePart = d.toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' }).replace(/-/g, '/');
+        const timePart = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit', hour12: true });
+        return datePart + ' ' + timePart;
       } catch (e) {
         return dateStr;
       }
@@ -29,7 +32,8 @@
       if (!dateStr) return '—';
       try {
         const d = new Date(dateStr);
-        return d.toLocaleDateString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+        if (isNaN(d.getTime())) return String(dateStr);
+        return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Baghdad' }).replace(/-/g, '/');
       } catch (e) {
         return dateStr;
       }
@@ -52,9 +56,10 @@
       if (!toast) return;
 
       text.innerText = message;
-      icon.className = type === 'error'
-        ? 'fa-solid fa-circle-xmark text-rose-400'
-        : 'fa-solid fa-circle-check text-[#2EC4B6]';
+      icon.className = type === 'error' ? 'text-rose-400' : 'text-[#2EC4B6]';
+      icon.innerHTML = type === 'error'
+        ? lucideIcon('x-circle', 'w-[18px] h-[18px]')
+        : lucideIcon('check-circle', 'w-[18px] h-[18px]');
 
       toast.classList.remove('opacity-0', 'translate-y-20', 'pointer-events-none');
       setTimeout(() => {
@@ -108,7 +113,7 @@
     function updateClock() {
       const clockEl = document.getElementById('baghdad-clock');
       if (!clockEl) return;
-      clockEl.innerText = new Date().toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad' }) + ' بتوقيت بغداد';
+      clockEl.innerText = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
     }
     setInterval(updateClock, 1000);
     updateClock();
@@ -138,10 +143,10 @@
       if (!input || !eye) return;
       if (input.type === 'password') {
         input.type = 'text';
-        eye.className = 'fa-regular fa-eye-slash text-sm text-brand';
+        eye.innerHTML = lucideIcon('eye-off', 'w-[18px] h-[18px] text-[#2EC4B6]');
       } else {
         input.type = 'password';
-        eye.className = 'fa-regular fa-eye text-sm';
+        eye.innerHTML = lucideIcon('eye', 'w-[18px] h-[18px]');
       }
     }
 
@@ -157,7 +162,7 @@
 
       if (btn) btn.disabled = true;
       if (btnText) btnText.innerText = 'جاري تسجيل الدخول...';
-      if (btnIcon) btnIcon.className = 'fa-solid fa-spinner fa-spin text-xs';
+      if (btnIcon) btnIcon.innerHTML = lucideIcon('loader-circle', 'w-[18px] h-[18px] animate-spin');
 
       try {
         const res = await fetch('/api/auth/login', {
@@ -183,7 +188,7 @@
       } finally {
         if (btn) btn.disabled = false;
         if (btnText) btnText.innerText = 'تسجيل الدخول';
-        if (btnIcon) btnIcon.className = 'fa-solid fa-arrow-left text-xs';
+        if (btnIcon) btnIcon.innerHTML = lucideIcon('arrow-left', 'w-[18px] h-[18px]');
       }
     }
 
@@ -211,21 +216,21 @@
       if (activePane) activePane.classList.remove('hidden');
 
       document.querySelectorAll('.nav-tab-btn').forEach(btn => {
-        btn.classList.remove('bg-[#CBF3F0]', 'text-slate-900', 'border', 'border-[#2EC4B6]/40', 'shadow-sm');
-        btn.classList.add('text-slate-600', 'hover:bg-[#CBF3F0]/40');
-        const icon = btn.querySelector('i');
+        btn.classList.remove('bg-[#CBF3F0]', 'text-[#0F172A]', 'border', 'border-[#2EC4B6]/40', 'shadow-sm');
+        btn.classList.add('text-[#475569]', 'hover:bg-[#CBF3F0]/40');
+        const icon = btn.querySelector('.nav-icon');
         if (icon) {
-          icon.classList.add('text-slate-400');
+          icon.classList.add('text-[#64748B]');
           icon.classList.remove('text-[#1FA396]');
         }
       });
       const activeBtn = document.getElementById('nav-' + tabId);
       if (activeBtn) {
-        activeBtn.classList.remove('text-slate-600', 'hover:bg-[#CBF3F0]/40');
-        activeBtn.classList.add('bg-[#CBF3F0]', 'text-slate-900', 'border', 'border-[#2EC4B6]/40', 'shadow-sm');
-        const icon = activeBtn.querySelector('i');
+        activeBtn.classList.remove('text-[#475569]', 'hover:bg-[#CBF3F0]/40');
+        activeBtn.classList.add('bg-[#CBF3F0]', 'text-[#0F172A]', 'border', 'border-[#2EC4B6]/40', 'shadow-sm');
+        const icon = activeBtn.querySelector('.nav-icon');
         if (icon) {
-          icon.classList.remove('text-slate-400');
+          icon.classList.remove('text-[#64748B]');
           icon.classList.add('text-[#1FA396]');
         }
       }
@@ -259,8 +264,8 @@
         const res = await apiFetch('/api/admin/stats');
         const data = await res.json();
         if (res.ok) {
-          document.getElementById('stat-total-users').innerText = (data.total_subscribers || 0).toLocaleString();
-          document.getElementById('stat-active-subs').innerText = (data.active_subscribers || 0).toLocaleString();
+          document.getElementById('stat-total-users').innerText = (data.total_subscribers || 0).toLocaleString('en-US');
+          document.getElementById('stat-active-subs').innerText = (data.active_subscribers || 0).toLocaleString('en-US');
           document.getElementById('stat-total-balance').innerText = formatIQD(data.total_wallet_balance || 0);
           document.getElementById('stat-zaincash-today').innerText = formatIQD(data.total_zain_amount || 0);
           document.getElementById('stat-codes-avail').innerText = (data.active_codes || 0) + ' كود تفعيل متاح';
@@ -316,8 +321,8 @@
       currentFilter = filter;
       document.querySelectorAll('.user-filter-btn').forEach(btn => {
         btn.className = btn.getAttribute('data-filter') === filter
-          ? 'user-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold bg-brand text-white shadow-sm'
-          : 'user-filter-btn px-3 py-1.5 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50';
+          ? 'user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#2EC4B6] text-white shadow-sm transition'
+          : 'user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#CBF3F0]/50 transition';
       });
       renderUsersTable();
     }
@@ -329,10 +334,14 @@
 
     function renderUsersTable() {
       const tbody = document.getElementById('users-table-body');
-      if (!tbody) return;
+      const mobileCards = document.getElementById('users-mobile-cards');
+      if (!tbody && !mobileCards) return;
       const q = (document.getElementById('user-search')?.value || '').toLowerCase();
 
       const filtered = allUsers.filter(u => {
+        if (String(u.role || '').toLowerCase() === 'system' || String(u.email || '').toLowerCase().endsWith('@venus.internal')) {
+          return false;
+        }
         const matchesQuery = !q || (u.email && u.email.toLowerCase().includes(q)) ||
           (u.full_name && u.full_name.toLowerCase().includes(q)) ||
           (u.store_name && u.store_name.toLowerCase().includes(q)) ||
@@ -346,54 +355,100 @@
       });
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا يوجد مشتركون مطابقون للبحث</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-400 font-bold">لا يوجد مشتركون مطابقون للبحث</td></tr>';
+        if (mobileCards) mobileCards.innerHTML = '<div class="py-10 text-center space-y-2 text-slate-400"><div class="inline-flex p-3 rounded-2xl bg-slate-100">' + lucideIcon('users', 'w-6 h-6') + '</div><p class="text-xs font-bold">لا يوجد مشتركون مطابقون للبحث</p></div>';
         return;
       }
 
-      tbody.innerHTML = filtered.map(u => {
-        const subOk = isSubscriptionActive(u);
-        const roleBadge = u.role === 'admin'
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-900 text-white">مدير</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">مشترك</span>';
-        const subBadge = subOk
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">نشط</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">منتهي</span>';
-        const approveBtn = !u.is_approved
-          ? `<button onclick="approveUser(${u.id})" title="تفعيل الحساب" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/55 transition"><i class="fa-solid fa-circle-check"></i></button>`
-          : '';
-
-        return `
-          <tr class="hover:bg-slate-50/80 transition">
-            <td class="py-3 px-3">
-              <div class="font-bold text-slate-800">${escapeHtml(u.store_name || u.full_name || u.email)}</div>
-              <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(u.email)}</div>
-            </td>
-            <td class="py-3 px-3 font-mono font-bold text-slate-600">${escapeHtml(u.phone || '—')}</td>
-            <td class="py-3 px-3 space-y-1">
-              <div>${roleBadge}</div>
-              <div class="text-[10px] font-bold text-[#D97706]">${escapeHtml(u.plan_name || 'مشترك تجريبي')}</div>
-            </td>
-            <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(u.wallet_balance || 0)}</td>
-            <td class="py-3 px-3">
-              ${subBadge}
-              <div class="text-[10px] text-slate-400 mt-0.5">${u.subscription_ends_at ? formatDate(u.subscription_ends_at) : '—'}</div>
-            </td>
-            <td class="py-3 px-3 text-[11px] text-slate-500">${u.is_device_locked ? '<i class="fa-solid fa-lock text-[#FF9F1C] ml-1"></i>مقفل' : 'مفتوح'}</td>
-            <td class="py-3 px-3 text-[11px] text-slate-500">${formatDate(u.created_at)}</td>
-            <td class="py-3 px-3 text-center">
-              <div class="flex items-center justify-center gap-1">
-                ${approveBtn}
-                <button onclick="openSubscriber360(${u.id})" title="ملف 360°" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/60 transition"><i class="fa-solid fa-crosshairs"></i></button>
-                <button onclick="openManageSubModal(${u.id})" title="إدارة الاشتراك" class="p-1.5 rounded-lg text-[#D97706] hover:bg-[#FFBF69]/20 transition"><i class="fa-solid fa-crown"></i></button>
-                <button onclick="openWalletAdjustModal(${u.id})" title="تعديل المحفظة" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/55 transition"><i class="fa-solid fa-wallet"></i></button>
-                <button onclick="openDeviceControls(${u.id}, '${escapeHtml(u.email)}', ${!!u.is_device_locked}, '${escapeHtml(u.device_id || '')}')" title="أجهزة وجلسات" class="p-1.5 rounded-lg text-slate-600 hover:bg-slate-100 transition"><i class="fa-solid fa-mobile-screen-button"></i></button>
-                <button onclick="openEditUserModal(${u.id})" title="تعديل" class="p-1.5 rounded-lg text-brand hover:bg-brand-light transition"><i class="fa-solid fa-pen-to-square"></i></button>
-                <button onclick="deleteUserPrompt(${u.id}, '${escapeHtml(u.store_name || u.full_name || u.email)}')" title="حذف" class="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition"><i class="fa-solid fa-trash-can"></i></button>
+      if (mobileCards) {
+        mobileCards.innerHTML = filtered.map(u => {
+          const subOk = isSubscriptionActive(u);
+          const roleBadge = u.role === 'admin'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#0F172A] text-white">مدير</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">مشترك</span>';
+          const subBadge = subOk
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-[#1FA396]">نشط</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">منتهي</span>';
+          const approveBtn = !u.is_approved
+            ? `<button onclick="approveUser(${u.id})" title="تفعيل الحساب" class="flex-1 py-2 rounded-xl bg-[#2EC4B6] text-white text-[11px] font-bold flex items-center justify-center gap-1">${lucideIcon('check-circle', 'w-3.5 h-3.5')}<span>تفعيل</span></button>`
+            : '';
+          return `
+            <div class="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-sm space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-black text-sm text-[#0F172A] truncate">${escapeHtml(u.store_name || u.full_name || u.email)}</div>
+                  <div class="text-[11px] text-[#475569] truncate" dir="ltr" style="text-align:right">${escapeHtml(u.email)}</div>
+                </div>
+                <div class="text-left shrink-0">
+                  <div class="font-black text-sm text-[#2EC4B6]">${formatIQD(u.wallet_balance || 0)}</div>
+                  <div class="mt-1">${roleBadge}</div>
+                </div>
               </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#475569] pt-2 border-t border-slate-100">
+                <span class="font-bold" dir="ltr">${escapeHtml(u.phone || '—')}</span>
+                <div class="flex items-center gap-2">${subBadge}<span class="font-bold text-[#D97706]">${escapeHtml(u.plan_name || 'تجريبي')}</span></div>
+                <span class="text-slate-400">${u.subscription_ends_at ? formatDate(u.subscription_ends_at) : '—'}</span>
+              </div>
+              <div class="flex items-center gap-1.5 pt-1">
+                ${approveBtn}
+                <button onclick="openSubscriber360(${u.id})" title="ملف شامل" class="p-2 rounded-xl bg-[#CBF3F0]/50 text-[#0F766E] hover:bg-[#CBF3F0] transition">${lucideIcon('scan-eye', 'w-4 h-4')}</button>
+                <button onclick="openManageSubModal(${u.id})" title="الاشتراك" class="p-2 rounded-xl bg-[#FFBF69]/25 text-[#D97706] hover:bg-[#FFBF69]/45 transition">${lucideIcon('crown', 'w-4 h-4')}</button>
+                <button onclick="openWalletAdjustModal(${u.id})" title="المحفظة" class="p-2 rounded-xl bg-[#CBF3F0]/50 text-[#1FA396] hover:bg-[#CBF3F0] transition">${lucideIcon('wallet', 'w-4 h-4')}</button>
+                <button onclick="openDeviceControls(${u.id}, '${escapeHtml(u.email)}', ${!!u.is_device_locked}, '${escapeHtml(u.device_id || '')}')" title="الأجهزة" class="p-2 rounded-xl bg-slate-100 text-[#475569] hover:bg-slate-200 transition">${lucideIcon('smartphone', 'w-4 h-4')}</button>
+                <button onclick="openEditUserModal(${u.id})" title="تعديل" class="p-2 rounded-xl bg-slate-100 text-[#0F172A] hover:bg-slate-200 transition">${lucideIcon('pencil', 'w-4 h-4')}</button>
+                <button onclick="deleteUserPrompt(${u.id}, '${escapeHtml(u.store_name || u.full_name || u.email)}')" title="حذف" class="p-2 rounded-xl bg-rose-50 text-[#EF4444] hover:bg-rose-100 transition mr-auto">${lucideIcon('trash-2', 'w-4 h-4')}</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (tbody) {
+        tbody.innerHTML = filtered.map(u => {
+          const subOk = isSubscriptionActive(u);
+          const roleBadge = u.role === 'admin'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#0F172A] text-white">مدير</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/70 text-[#0F766E]">مشترك</span>';
+          const subBadge = subOk
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-[#1FA396]">نشط</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">منتهي</span>';
+          const approveBtn = !u.is_approved
+            ? `<button onclick="approveUser(${u.id})" title="تفعيل الحساب" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/60 transition">${lucideIcon('check-circle', 'w-[18px] h-[18px]')}</button>`
+            : '';
+
+          return `
+            <tr class="hover:bg-slate-50/80 transition">
+              <td class="py-3 px-3">
+                <div class="font-bold text-[#0F172A]">${escapeHtml(u.store_name || u.full_name || u.email)}</div>
+                <div class="text-[10px] text-slate-400 font-mono" dir="ltr" style="text-align:right">${escapeHtml(u.email)}</div>
+              </td>
+              <td class="py-3 px-3 font-mono font-bold text-[#475569]" dir="ltr" style="text-align:right">${escapeHtml(u.phone || '—')}</td>
+              <td class="py-3 px-3 space-y-1">
+                <div>${roleBadge}</div>
+                <div class="text-[10px] font-bold text-[#D97706]">${escapeHtml(u.plan_name || 'مشترك تجريبي')}</div>
+              </td>
+              <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(u.wallet_balance || 0)}</td>
+              <td class="py-3 px-3">
+                ${subBadge}
+                <div class="text-[10px] text-slate-400 mt-0.5">${u.subscription_ends_at ? formatDate(u.subscription_ends_at) : '—'}</div>
+              </td>
+              <td class="py-3 px-3 text-[11px] text-[#475569]">${u.is_device_locked ? '<span class="inline-flex items-center gap-1 text-[#D97706] font-bold">' + lucideIcon('lock', 'w-3.5 h-3.5') + 'مقفل</span>' : 'مفتوح'}</td>
+              <td class="py-3 px-3 text-[11px] text-[#475569]">${formatDate(u.created_at)}</td>
+              <td class="py-3 px-3 text-center">
+                <div class="flex items-center justify-center gap-1">
+                  ${approveBtn}
+                  <button onclick="openSubscriber360(${u.id})" title="ملف شامل" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/60 transition">${lucideIcon('scan-eye', 'w-[18px] h-[18px]')}</button>
+                  <button onclick="openManageSubModal(${u.id})" title="إدارة الاشتراك" class="p-1.5 rounded-lg text-[#D97706] hover:bg-[#FFBF69]/25 transition">${lucideIcon('crown', 'w-[18px] h-[18px]')}</button>
+                  <button onclick="openWalletAdjustModal(${u.id})" title="تعديل المحفظة" class="p-1.5 rounded-lg text-[#1FA396] hover:bg-[#CBF3F0]/60 transition">${lucideIcon('wallet', 'w-[18px] h-[18px]')}</button>
+                  <button onclick="openDeviceControls(${u.id}, '${escapeHtml(u.email)}', ${!!u.is_device_locked}, '${escapeHtml(u.device_id || '')}')" title="أجهزة وجلسات" class="p-1.5 rounded-lg text-[#64748B] hover:bg-slate-100 transition">${lucideIcon('smartphone', 'w-[18px] h-[18px]')}</button>
+                  <button onclick="openEditUserModal(${u.id})" title="تعديل" class="p-1.5 rounded-lg text-[#2EC4B6] hover:bg-[#CBF3F0]/60 transition">${lucideIcon('pencil', 'w-[18px] h-[18px]')}</button>
+                  <button onclick="deleteUserPrompt(${u.id}, '${escapeHtml(u.store_name || u.full_name || u.email)}')" title="حذف" class="p-1.5 rounded-lg text-[#EF4444] hover:bg-rose-50 transition">${lucideIcon('trash-2', 'w-[18px] h-[18px]')}</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
     }
 
     async function approveUser(id) {
@@ -654,7 +709,7 @@
         listEl.innerHTML = lastGeneratedCodes.map(c => `
           <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-[#2EC4B6]/40">
             <span class="font-black text-brand">${escapeHtml(c.code)}</span>
-            <button type="button" onclick="copyToClipboard('${escapeHtml(c.code)}')" class="text-slate-500 hover:text-brand"><i class="fa-solid fa-copy"></i></button>
+            <button type="button" onclick="copyToClipboard('${escapeHtml(c.code)}')" class="text-slate-500 hover:text-[#2EC4B6] transition">${lucideIcon('copy', 'w-4 h-4')}</button>
           </div>
         `).join('');
         document.getElementById('gen-codes-result-box').classList.remove('hidden');
@@ -713,35 +768,60 @@
 
     async function loadActivationCodes() {
       const tbody = document.getElementById('codes-table-body');
+      const mobileCards = document.getElementById('codes-mobile-cards');
       try {
         const res = await apiFetch('/api/admin/activation-codes');
         const data = await res.json();
         if (res.ok && Array.isArray(data)) {
           allCodes = data;
           if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد أكواد تفعيل مصدرة</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد أكواد تفعيل مصدرة</td></tr>';
+            if (mobileCards) mobileCards.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs font-bold">لا توجد أكواد تفعيل مصدرة</div>';
             return;
           }
-          tbody.innerHTML = data.map(c => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-black text-brand text-xs">${escapeHtml(c.code)}</td>
-              <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(c.plan_name || 'باقة')}</td>
-              <td class="py-3 px-3 font-bold text-slate-600">${c.duration_days || 30} يوم</td>
-              <td class="py-3 px-3 font-bold text-[#1FA396]">${formatIQD(c.price_iqd || 0)}</td>
-              <td class="py-3 px-3">${c.is_used ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600">مستخدم</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">متاح</span>'}</td>
-              <td class="py-3 px-3 text-slate-500 font-mono text-[11px]">${escapeHtml(c.used_by_email || '—')}</td>
-              <td class="py-3 px-3 text-slate-400 text-[11px]">${formatDate(c.created_at)}</td>
-              <td class="py-3 px-3 text-center">
-                <div class="flex items-center justify-center gap-1">
-                  <button onclick="copyToClipboard('${escapeHtml(c.code)}')" title="نسخ" class="p-1.5 text-slate-500 hover:text-brand"><i class="fa-solid fa-copy"></i></button>
-                  <button onclick="shareSingleCodeWhatsApp('${escapeHtml(c.code)}', '${escapeHtml(c.plan_name)}', ${c.duration_days || 30})" title="مشاركة واتساب" class="p-1.5 text-[#1FA396] hover:text-[#0F766E]"><i class="fa-brands fa-whatsapp"></i></button>
+          if (mobileCards) {
+            mobileCards.innerHTML = data.map(c => `
+              <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono font-black text-[#1FA396] text-xs" dir="ltr">${escapeHtml(c.code)}</span>
+                  ${c.is_used ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-[#EF4444]">مستخدم</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">متاح</span>'}
                 </div>
-              </td>
-            </tr>
-          `).join('');
+                <div class="flex items-center justify-between text-[11px] font-bold text-[#475569]">
+                  <span>${escapeHtml(c.plan_name || 'باقة')} • ${c.duration_days || 30} يوم</span>
+                  <span class="text-[#0F172A]">${formatIQD(c.price_iqd || 0)}</span>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-slate-200/60 text-[10px] text-slate-400">
+                  <span>${formatDate(c.created_at)}</span>
+                  <div class="flex items-center gap-2">
+                    <button onclick="copyToClipboard('${escapeHtml(c.code)}')" title="نسخ" class="p-1.5 rounded-lg bg-white text-[#475569] hover:text-[#2EC4B6] border border-slate-200">${lucideIcon('copy', 'w-3.5 h-3.5')}</button>
+                    <button onclick="shareSingleCodeWhatsApp('${escapeHtml(c.code)}', '${escapeHtml(c.plan_name)}', ${c.duration_days || 30})" title="واتساب" class="p-1.5 rounded-lg bg-[#2EC4B6] text-white">${lucideIcon('message-circle', 'w-3.5 h-3.5')}</button>
+                  </div>
+                </div>
+              </div>
+            `).join('');
+          }
+          if (tbody) {
+            tbody.innerHTML = data.map(c => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-3 font-mono font-black text-[#1FA396] text-xs" dir="ltr" style="text-align:right">${escapeHtml(c.code)}</td>
+                <td class="py-3 px-3 font-bold text-[#0F172A]">${escapeHtml(c.plan_name || 'باقة')}</td>
+                <td class="py-3 px-3 font-bold text-[#475569]">${c.duration_days || 30} يوم</td>
+                <td class="py-3 px-3 font-bold text-[#1FA396]">${formatIQD(c.price_iqd || 0)}</td>
+                <td class="py-3 px-3">${c.is_used ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-[#EF4444]">مستخدم</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-[#1FA396]">متاح</span>'}</td>
+                <td class="py-3 px-3 text-[#475569] font-mono text-[11px]" dir="ltr" style="text-align:right">${escapeHtml(c.used_by_email || '—')}</td>
+                <td class="py-3 px-3 text-slate-400 text-[11px]">${formatDate(c.created_at)}</td>
+                <td class="py-3 px-3 text-center">
+                  <div class="flex items-center justify-center gap-1">
+                    <button onclick="copyToClipboard('${escapeHtml(c.code)}')" title="نسخ" class="p-1.5 text-[#64748B] hover:text-[#2EC4B6] transition">${lucideIcon('copy', 'w-[18px] h-[18px]')}</button>
+                    <button onclick="shareSingleCodeWhatsApp('${escapeHtml(c.code)}', '${escapeHtml(c.plan_name)}', ${c.duration_days || 30})" title="مشاركة واتساب" class="p-1.5 text-[#1FA396] hover:text-[#0F766E] transition">${lucideIcon('message-circle', 'w-[18px] h-[18px]')}</button>
+                  </div>
+                </td>
+              </tr>
+            `).join('');
+          }
         }
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل الأكواد</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-[#EF4444] font-bold">خطأ في تحميل الأكواد</td></tr>';
       }
     }
 

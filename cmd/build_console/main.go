@@ -30,6 +30,8 @@ func main() {
 	sb.WriteString(GetModalsEnterprise())
 	sb.WriteString(GetToast())
 	sb.WriteString("\n  <script>\n")
+	sb.WriteString(GetLucideJSHelper())
+	sb.WriteString("\n")
 
 	coreJS, err := os.ReadFile(filepath.Join("cmd", "build_console", "scripts_core.js"))
 	if err != nil {

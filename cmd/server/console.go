@@ -46,6 +46,9 @@ var embeddedAppIcon []byte
 //go:embed venus_logo.svg
 var embeddedVenusLogoSVG []byte
 
+//go:embed favicon.svg
+var embeddedFaviconSVG []byte
+
 // consoleShellFiles must never be cached by browsers or proxies.
 var consoleShellFiles = map[string]bool{
 	"index.html":                true,
@@ -331,6 +334,14 @@ func registerConsoleRoutes(app *fiber.App, distDir string) {
 		}
 		return c.SendStatus(fiber.StatusNoContent)
 	})
+	app.Get("/favicon.svg", func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderContentType, "image/svg+xml; charset=utf-8")
+		c.Set("Cache-Control", "public, max-age=86400")
+		if len(embeddedFaviconSVG) > 0 {
+			return c.Send(embeddedFaviconSVG)
+		}
+		return fiber.ErrNotFound
+	})
 	app.Get("/assets/venus_logo.svg", func(c *fiber.Ctx) error {
 		c.Set(fiber.HeaderContentType, "image/svg+xml; charset=utf-8")
 		c.Set("Cache-Control", "public, max-age=86400")
@@ -345,7 +356,7 @@ func registerConsoleRoutes(app *fiber.App, distDir string) {
 			p == "/ws" || strings.HasPrefix(p, "/ws/") ||
 			p == "/health" || p == "/healthz" || p == "/readyz" ||
 			p == "/assets/appicon.png" || p == "/assets/venus_logo.svg" ||
-			p == "/appicon.png" || p == "/favicon.ico"
+			p == "/appicon.png" || p == "/favicon.ico" || p == "/favicon.svg"
 	}
 
 	// 1. Root route: domain check

@@ -6,7 +6,7 @@ func GetModalsCore() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">إضافة مشترك جديد</h3>
-        <button onclick="closeModal('modal-add-user')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-add-user')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleCreateUser(event)" class="space-y-3">
         <div>
@@ -19,12 +19,12 @@ func GetModalsCore() string {
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">البريد الإلكتروني</label>
-          <input type="email" id="add-user-email" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+          <input type="email" id="add-user-email" required dir="ltr" style="text-align:left" placeholder="name@example.com" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
-            <input type="text" id="add-user-phone" required class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+            <input type="tel" id="add-user-phone" required dir="ltr" style="text-align:left" placeholder="+9647XXXXXXXXX" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">الدور</label>
@@ -36,7 +36,7 @@ func GetModalsCore() string {
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">كلمة المرور المؤقتة (6 أحرف فأكثر)</label>
-          <input type="password" id="add-user-password" required minlength="6" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+          <input type="password" id="add-user-password" required minlength="6" dir="ltr" style="text-align:left" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal('modal-add-user')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
@@ -51,7 +51,7 @@ func GetModalsCore() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">تعديل بيانات المشترك</h3>
-        <button onclick="closeModal('modal-edit-user')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-edit-user')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleUpdateUser(event)" class="space-y-3">
         <input type="hidden" id="edit-user-id">
@@ -66,7 +66,7 @@ func GetModalsCore() string {
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">رقم الهاتف</label>
-            <input type="text" id="edit-user-phone" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+            <input type="tel" id="edit-user-phone" dir="ltr" style="text-align:left" placeholder="+9647XXXXXXXXX" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">الدور</label>
@@ -89,7 +89,7 @@ func GetModalsCore() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">تعديل رصيد المحفظة</h3>
-        <button onclick="closeModal('modal-wallet-adjust')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-wallet-adjust')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleWalletAdjustment(event)" class="space-y-3">
         <input type="hidden" id="wallet-adjust-user-id">
@@ -116,7 +116,7 @@ func GetModalsCore() string {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">السبب / الملاحظة (Audit Memo)</label>
+          <label class="block text-xs font-bold text-slate-700 mb-1">السبب / ملاحظة التدقيق</label>
           <input type="text" id="wallet-adjust-notes" required placeholder="مثال: شحن رصيد نقدي مباشر" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -132,7 +132,7 @@ func GetModalsCore() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">إدارة اشتراك المشترك</h3>
-        <button onclick="closeModal('modal-manage-sub')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-manage-sub')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleManageSubscription(event)" class="space-y-3">
         <input type="hidden" id="sub-mgr-user-id">
@@ -181,10 +181,10 @@ func GetModalsCore() string {
     <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-wand-magic-sparkles text-brand"></i>
+          <span class="text-[#2EC4B6]">` + LucideIcon("sparkles", "w-4 h-4") + `</span>
           <span>توليد دفعة أكواد تفعيل جديدة</span>
         </h3>
-        <button onclick="closeModal('modal-generate-codes')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-generate-codes')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleGenerateCodes(event)" class="space-y-3">
         <div>
@@ -212,7 +212,7 @@ func GetModalsCore() string {
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal('modal-generate-codes')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إغلاق</button>
           <button type="submit" id="btn-gen-codes-submit" class="px-5 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs font-bold shadow-sm transition flex items-center gap-1.5">
-            <i class="fa-solid fa-bolt"></i><span>توليد الأكواد الآن</span>
+            ` + LucideIcon("zap", "w-4 h-4") + `<span>توليد الأكواد الآن</span>
           </button>
         </div>
       </form>
@@ -221,8 +221,8 @@ func GetModalsCore() string {
           <span class="text-xs font-black text-slate-800">تم توليد الأكواد بنجاح:</span>
           <div class="flex items-center gap-1.5">
             <button type="button" onclick="copyGeneratedCodes()" class="px-2.5 py-1 bg-white border border-[#2EC4B6]/40 text-[#0F766E] hover:bg-[#CBF3F0] rounded-lg text-[11px] font-bold">نسخ الكل</button>
-            <button type="button" onclick="shareGeneratedCodesWhatsApp()" class="px-2.5 py-1 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-lg text-[11px] font-bold flex items-center gap-1"><i class="fa-brands fa-whatsapp"></i><span>واتساب</span></button>
-            <button type="button" onclick="exportGeneratedCodesCSV()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">CSV</button>
+            <button type="button" onclick="shareGeneratedCodesWhatsApp()" class="px-2.5 py-1 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-lg text-[11px] font-bold flex items-center gap-1">` + LucideIcon("message-circle", "w-3.5 h-3.5") + `<span>واتساب</span></button>
+            <button type="button" onclick="exportGeneratedCodesCSV()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">تصدير</button>
           </div>
         </div>
         <div id="gen-codes-list" class="space-y-1.5 max-h-48 overflow-y-auto font-mono text-xs"></div>
@@ -238,7 +238,7 @@ func GetModalsFintech() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 id="card-modal-title" class="text-sm font-black text-slate-800">إضافة بطاقة رقمية</h3>
-        <button onclick="closeModal('modal-add-card')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-add-card')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleSaveDigitalCard(event)" class="space-y-3">
         <input type="hidden" id="card-edit-id">
@@ -276,10 +276,10 @@ func GetModalsFintech() string {
     <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-lock text-[#1FA396]"></i>
-          <span>رفع أكواد للخزنة المشفرة (AES-256-GCM)</span>
+          <span class="text-[#1FA396]">` + LucideIcon("lock", "w-4 h-4") + `</span>
+          <span>رفع أكواد للخزنة المشفرة</span>
         </h3>
-        <button onclick="closeModal('modal-upload-vouchers')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-upload-vouchers')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleUploadVouchers(event)" class="space-y-3">
         <div>
@@ -288,12 +288,12 @@ func GetModalsFintech() string {
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">معرف الشركة (Brand ID)</label>
-            <input type="text" id="upload-vouchers-brand" required placeholder="asiacell" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+            <label class="block text-xs font-bold text-slate-700 mb-1">معرف الشركة</label>
+            <input type="text" id="upload-vouchers-brand" required dir="ltr" style="text-align:left" placeholder="asiacell" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">معرف البطاقة (Voucher ID)</label>
-            <input type="text" id="upload-vouchers-id" required placeholder="asiacell_5000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 outline-none focus:border-brand">
+            <label class="block text-xs font-bold text-slate-700 mb-1">معرف البطاقة</label>
+            <input type="text" id="upload-vouchers-id" required dir="ltr" style="text-align:left" placeholder="asiacell_5000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 outline-none focus:border-brand">
           </div>
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -307,8 +307,8 @@ func GetModalsFintech() string {
           </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">الأكواد (سطر لكل كود — يدعم PIN أو PIN,SERIAL)</label>
-          <textarea id="upload-vouchers-pins" rows="5" required placeholder="12345678901234&#10;98765432109876,SN0002" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 outline-none focus:border-brand"></textarea>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الأكواد (سطر لكل كود — الرقم السري أو الرقم السري,التسلسلي)</label>
+          <textarea id="upload-vouchers-pins" rows="5" required dir="ltr" style="text-align:left" placeholder="12345678901234&#10;98765432109876,SN0002" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-mono font-bold text-slate-800 outline-none focus:border-brand"></textarea>
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal('modal-upload-vouchers')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
@@ -322,8 +322,8 @@ func GetModalsFintech() string {
   <div id="modal-set-tier-price" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h3 class="text-sm font-black text-slate-800">تسعير فئة (VIP / جملة)</h3>
-        <button onclick="closeModal('modal-set-tier-price')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <h3 class="text-sm font-black text-slate-800">تسعير الفئات الخاصة</h3>
+        <button onclick="closeModal('modal-set-tier-price')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleSaveTierPrice(event)" class="space-y-3">
         <div>
@@ -331,8 +331,8 @@ func GetModalsFintech() string {
           <select id="tier-price-tier-select" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand"></select>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">رمز المنتج (Voucher / Product ID)</label>
-          <input type="text" id="tier-price-product-id" required placeholder="مثال: asiacell_5000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
+          <label class="block text-xs font-bold text-slate-700 mb-1">رمز المنتج</label>
+          <input type="text" id="tier-price-product-id" required dir="ltr" style="text-align:left" placeholder="asiacell_5000" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
         </div>
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">السعر المعتمد لهذه الفئة (د.ع)</label>
@@ -351,7 +351,7 @@ func GetModalsFintech() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">تعديل سقف الائتمان</h3>
-        <button onclick="closeModal('modal-set-credit-limit')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-set-credit-limit')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleSaveCreditLimit(event)" class="space-y-3">
         <div>
@@ -379,9 +379,9 @@ func GetModalsFintech() string {
           <p id="statement-header-info" class="text-xs text-slate-400">...</p>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="shareStatementWhatsApp()" class="px-3 py-1.5 bg-[#CBF3F0]/55 text-[#0F766E] hover:bg-[#CBF3F0] rounded-xl text-xs font-bold flex items-center gap-1.5"><i class="fa-brands fa-whatsapp"></i><span>مشاركة واتساب</span></button>
-          <button onclick="window.print()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5"><i class="fa-solid fa-print"></i><span>طباعة PDF</span></button>
-          <button onclick="closeModal('modal-statement')" class="text-slate-400 hover:text-slate-600 p-1"><i class="fa-solid fa-xmark text-lg"></i></button>
+          <button onclick="shareStatementWhatsApp()" class="px-3 py-1.5 bg-[#CBF3F0]/55 text-[#0F766E] hover:bg-[#CBF3F0] rounded-xl text-xs font-bold flex items-center gap-1.5">` + LucideIcon("message-circle", "w-4 h-4") + `<span>مشاركة واتساب</span></button>
+          <button onclick="window.print()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5">` + LucideIcon("printer", "w-4 h-4") + `<span>طباعة التقرير</span></button>
+          <button onclick="closeModal('modal-statement')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 p-1 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
         </div>
       </div>
       <div class="flex-1 overflow-y-auto space-y-4 text-xs font-medium" id="statement-content-body"></div>
@@ -397,18 +397,18 @@ func GetModalsEnterprise() string {
       <div class="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
         <div class="flex items-center gap-3">
           <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0]/60 text-brand flex items-center justify-center text-xl font-black">
-            <i class="fa-solid fa-crosshairs"></i>
+            ` + LucideIcon("scan-eye", "w-6 h-6") + `
           </div>
           <div>
             <div class="flex items-center gap-2">
-              <h3 id="sub360-name" class="text-base font-black text-slate-800">ملف المشترك 360°</h3>
+              <h3 id="sub360-name" class="text-base font-black text-slate-800">ملف المشترك الشامل</h3>
               <span id="sub360-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">مشترك</span>
               <span id="sub360-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">نشط</span>
             </div>
-            <p id="sub360-email-phone" class="text-xs text-slate-400 mt-0.5 font-mono">user@example.com</p>
+            <p id="sub360-email-phone" dir="ltr" style="text-align:right" class="text-xs text-slate-400 mt-0.5 font-mono">user@example.com</p>
           </div>
         </div>
-        <button onclick="closeModal('modal-subscriber-360')" class="text-slate-400 hover:text-slate-600 p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-subscriber-360')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 p-2 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
 
       <div class="p-6 overflow-y-auto space-y-6">
@@ -434,19 +434,19 @@ func GetModalsEnterprise() string {
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div class="p-4 bg-[#CBF3F0]/35 rounded-2xl border border-[#2EC4B6]/25">
             <div class="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
-              <span>مخزون الشرائح</span><i class="fa-solid fa-sim-card text-[#1FA396]"></i>
+              <span>مخزون الشرائح</span><span class="text-[#1FA396]">` + LucideIcon("credit-card", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-vouchers" class="text-sm font-black text-[#0F766E]">0</div>
           </div>
-          <div class="p-4 bg-[#FFBF69]/20/50 rounded-2xl border border-[#FFBF69]/60">
-            <div class="flex items-center justify-between text-xs font-bold text-slate-900 mb-1">
-              <span>الديون المتبقية</span><i class="fa-solid fa-receipt text-[#D97706]"></i>
+          <div class="p-4 bg-[#FFBF69]/20 rounded-2xl border border-[#FFBF69]/60">
+            <div class="flex items-center justify-between text-xs font-bold text-[#0F172A] mb-1">
+              <span>الديون المتبقية</span><span class="text-[#D97706]">` + LucideIcon("receipt-text", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-debts" class="text-sm font-black text-slate-700">0 د.ع</div>
           </div>
-          <div class="p-4 bg-[#FFBF69]/20/50 rounded-2xl border border-[#FFBF69]/60">
-            <div class="flex items-center justify-between text-xs font-bold text-purple-800 mb-1">
-              <span>الأرباح المحققة</span><i class="fa-solid fa-chart-line text-[#D97706]"></i>
+          <div class="p-4 bg-[#CBF3F0]/35 rounded-2xl border border-[#2EC4B6]/25">
+            <div class="flex items-center justify-between text-xs font-bold text-[#0F172A] mb-1">
+              <span>الأرباح المحققة</span><span class="text-[#1FA396]">` + LucideIcon("trending-up", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-profits" class="text-sm font-black text-slate-900">0 د.ع</div>
           </div>
@@ -455,7 +455,7 @@ func GetModalsEnterprise() string {
         <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <i class="fa-solid fa-fingerprint text-brand"></i>
+              <span class="text-[#2EC4B6]">` + LucideIcon("fingerprint", "w-4 h-4") + `</span>
               <h4 class="text-xs font-black text-slate-800">بصمة الجهاز والتحكم بالأمان</h4>
             </div>
             <div id="sub360-device-lock-badge"></div>
@@ -492,13 +492,13 @@ func GetModalsEnterprise() string {
       <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <button id="sub360-btn-impersonate" class="px-3.5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-user-secret"></i><span>توكن معاينة Read-Only</span>
+            ` + LucideIcon("eye", "w-4 h-4") + `<span>معاينة الحساب للقراءة فقط</span>
           </button>
           <button id="sub360-btn-lock" class="px-3.5 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-lock"></i><span>إدارة الجهاز</span>
+            ` + LucideIcon("lock", "w-4 h-4") + `<span>إدارة الجهاز</span>
           </button>
-          <button id="sub360-btn-kick" class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i><span>طرد الجلسات</span>
+          <button id="sub360-btn-kick" class="px-3.5 py-2 bg-[#EF4444] hover:bg-rose-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+            ` + LucideIcon("log-out", "w-4 h-4") + `<span>طرد الجلسات</span>
           </button>
         </div>
         <button onclick="closeModal('modal-subscriber-360')" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold">إغلاق</button>
@@ -511,10 +511,10 @@ func GetModalsEnterprise() string {
     <div class="w-full max-w-xl bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-          <i class="fa-solid fa-layer-group text-[#D97706]"></i>
-          <span>إجراءات جماعية للمشتركين</span>
+          <span class="text-[#D97706]">` + LucideIcon("layers", "w-4 h-4") + `</span>
+          <span>إجراء جماعي للمشتركين</span>
         </h3>
-        <button onclick="closeModal('modal-bulk-action')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-bulk-action')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
 
       <div class="space-y-3">
@@ -542,8 +542,8 @@ func GetModalsEnterprise() string {
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">نوع الإجراء الجماعي</label>
           <select id="bulk-action-type" onchange="toggleBulkActionFields()" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 outline-none focus:border-brand">
-            <option value="add_gift_days">تمديد أيام اشتراك مجانية (Extend Days)</option>
-            <option value="credit_wallet">إضافة رصيد للمحفظة (Credit Wallet)</option>
+            <option value="add_gift_days">تمديد أيام اشتراك مجانية</option>
+            <option value="credit_wallet">إضافة رصيد للمحفظة</option>
             <option value="send_notification">إرسال إشعار فوري لجميع المشتركين</option>
           </select>
         </div>
@@ -584,7 +584,7 @@ func GetModalsEnterprise() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">التحكم بالأجهزة والجلسات</h3>
-        <button onclick="closeModal('modal-device-controls')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-device-controls')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <input type="hidden" id="devctrl-user-id">
       <div class="space-y-3">
@@ -595,13 +595,13 @@ func GetModalsEnterprise() string {
         </div>
         <div class="space-y-2 pt-2">
           <button type="button" onclick="submitToggleDeviceLock()" id="devctrl-btn-toggle-lock" class="w-full py-2.5 px-3 bg-[#FFBF69]/20 hover:bg-[#FFBF69]/40 text-slate-700 border border-[#FF9F1C]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
-            <span class="flex items-center gap-2"><i class="fa-solid fa-lock"></i><span id="devctrl-toggle-text">قفل الجهاز</span></span>
+            <span class="flex items-center gap-2">` + LucideIcon("lock", "w-4 h-4") + `<span id="devctrl-toggle-text">قفل الجهاز</span></span>
           </button>
           <button type="button" onclick="submitResetDevice()" class="w-full py-2.5 px-3 bg-[#CBF3F0]/60 hover:bg-[#CBF3F0] text-slate-900 border border-[#2EC4B6]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
-            <span class="flex items-center gap-2"><i class="fa-solid fa-arrows-rotate"></i><span>تصفير بصمة الجهاز (فك الارتباط)</span></span>
+            <span class="flex items-center gap-2">` + LucideIcon("refresh-cw", "w-4 h-4") + `<span>تصفير بصمة الجهاز (فك الارتباط)</span></span>
           </button>
           <button type="button" onclick="submitKickSessions()" class="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center justify-between">
-            <span class="flex items-center gap-2"><i class="fa-solid fa-power-off"></i><span>طرد جميع الجلسات النشطة</span></span>
+            <span class="flex items-center gap-2">` + LucideIcon("power", "w-4 h-4") + `<span>طرد جميع الجلسات النشطة</span></span>
           </button>
         </div>
       </div>
@@ -616,7 +616,7 @@ func GetModalsEnterprise() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">الرد على تذكرة الدعم</h3>
-        <button onclick="closeModal('modal-reply-ticket')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-reply-ticket')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleReplyTicket(event)" class="space-y-3">
         <input type="hidden" id="reply-ticket-id">
@@ -645,7 +645,7 @@ func GetModalsEnterprise() string {
     <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800">نشر إعلان / تنبيه داخل التطبيق</h3>
-        <button onclick="closeModal('modal-add-announcement')" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <button onclick="closeModal('modal-add-announcement')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
       </div>
       <form onsubmit="handleSaveAnnouncement(event)" class="space-y-3">
         <div>
@@ -678,7 +678,7 @@ func GetToast() string {
 	return `  <!-- GLOBAL TOAST NOTIFICATION -->
   <div id="toast" class="fixed bottom-5 left-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div id="toast-inner" class="flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-white bg-slate-900 border border-slate-800">
-      <i id="toast-icon" class="fa-solid fa-circle-check text-[#2EC4B6]"></i>
+      <span id="toast-icon" class="text-[#2EC4B6]">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
       <span id="toast-text">تمت العملية بنجاح</span>
     </div>
   </div>

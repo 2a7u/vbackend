@@ -454,14 +454,16 @@ func (h *AuthHandler) AdminChangeUserCredentials(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"success": true})
 }
 
-// ListUsers (admin) returns all accounts for the admin console.
+// ListUsers (admin) returns all non-system accounts for the admin console.
 // GET /api/admin/users
 func (h *AuthHandler) ListUsers(c *fiber.Ctx) error {
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, email, full_name, store_name, phone, role, is_approved, created_at, avatar_url, address, wallet_balance,
 		        COALESCE(status, 'active'), COALESCE(plan_name, 'مشترك تجريبي'), subscription_ends_at,
 		        COALESCE(device_id, ''), COALESCE(is_device_locked, FALSE)
-		 FROM users ORDER BY created_at DESC`)
+		 FROM users
+		 WHERE COALESCE(role, '') <> 'system' AND lower(email) NOT LIKE '%@venus.internal'
+		 ORDER BY created_at DESC`)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}

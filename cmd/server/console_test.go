@@ -246,4 +246,22 @@ func TestConsoleDomainIsolation(t *testing.T) {
 	if resp404.StatusCode != http.StatusNotFound {
 		t.Errorf("v.urukiq.com GET /does-not-exist expected 404, got %d", resp404.StatusCode)
 	}
+
+	// 13. Favicon SVG endpoint + zero FontAwesome CDN + pure Arabic UI assertions
+	reqFav := httptest.NewRequest(http.MethodGet, "http://v.urukiq.com/favicon.svg", nil)
+	respFav, err := appEmbedded.Test(reqFav, 2000)
+	if err != nil {
+		t.Fatalf("GET /favicon.svg error: %v", err)
+	}
+	if respFav.StatusCode != http.StatusOK || !strings.Contains(respFav.Header.Get("Content-Type"), "image/svg+xml") {
+		t.Errorf("GET /favicon.svg unexpected status/type: %d %s", respFav.StatusCode, respFav.Header.Get("Content-Type"))
+	}
+	for _, forbidden := range []string{"font-awesome", "Feature Flags", "Force Update", "Factory Reset", "Kill-Switch", "SuperAdmin"} {
+		if strings.Contains(string(embBody), forbidden) {
+			t.Errorf("console.html must not contain legacy string %q", forbidden)
+		}
+	}
+	if !strings.Contains(string(embBody), `dir="ltr"`) || !strings.Contains(string(embBody), `id="users-mobile-cards"`) {
+		t.Errorf("console.html missing dir=ltr or mobile stacked cards container")
+	}
 }

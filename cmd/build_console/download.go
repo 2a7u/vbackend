@@ -10,11 +10,11 @@ func BuildDownloadHTML() string {
   <title>تحميل تطبيق فينوس — VENUS POS (Android APK)</title>
   <meta name="description" content="مركز التحميل الرسمي لتطبيق فينوس VENUS POS للأندرويد مع معلومات الإصدار وبصمة الأمان SHA-256 وخطوات التثبيت.">
   <meta name="theme-color" content="#2EC4B6">
-  <link rel="icon" type="image/png" href="/assets/appicon.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="/assets/appicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -58,7 +58,7 @@ func BuildDownloadHTML() string {
       <div class="flex items-center gap-2.5">
         <a href="/" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold text-[#475569] hover:bg-[#CBF3F0]/50 transition">الرئيسية</a>
         <a href="/console" class="px-4 py-2 rounded-xl bg-[#2EC4B6] hover:bg-[#1FA396] text-white text-xs sm:text-sm font-extrabold transition flex items-center gap-2">
-          <i class="fa-solid fa-shield-halved text-xs"></i>
+          ` + LucideIcon("shield-check", "w-4 h-4") + `
           <span>لوحة الإدارة</span>
         </a>
       </div>
@@ -77,7 +77,7 @@ func BuildDownloadHTML() string {
         <div class="flex-1 space-y-4">
           <div class="flex flex-wrap items-center justify-center md:justify-start gap-2">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CBF3F0] text-[#0F172A] text-xs font-extrabold">
-              <i class="fa-brands fa-android text-[#1FA396]"></i>
+              <span class="text-[#1FA396]">` + LucideIcon("smartphone", "w-4 h-4") + `</span>
               مركز التحميل الرسمي
             </span>
             <span id="release-version-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFBF69]/35 text-[#0F172A] text-xs font-extrabold">
@@ -97,19 +97,19 @@ func BuildDownloadHTML() string {
           <div class="pt-2 space-y-3">
             <div class="flex flex-col sm:flex-row items-center justify-center md:justify-start gap-3">
               <a id="btn-download-apk" href="/download/venus-pos.apk" class="w-full sm:w-auto px-8 py-4 rounded-2xl bg-[#FF9F1C] hover:bg-[#E58A0B] text-white font-black text-base shadow-lg shadow-[#FF9F1C]/25 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2.5">
-                <i class="fa-solid fa-download"></i>
-                <span>تحميل APK للأندرويد</span>
+                ` + LucideIcon("download", "w-5 h-5") + `
+                <span>تحميل التطبيق للأندرويد</span>
               </a>
               <a href="https://wa.me/9647874500747" target="_blank" rel="noopener" class="w-full sm:w-auto px-6 py-4 rounded-2xl bg-[#CBF3F0]/60 hover:bg-[#CBF3F0] text-[#0F172A] font-extrabold text-sm border border-[#2EC4B6]/30 transition flex items-center justify-center gap-2">
-                <i class="fa-brands fa-whatsapp text-[#1FA396] text-lg"></i>
+                <span class="text-[#1FA396]">` + LucideIcon("message-circle", "w-5 h-5") + `</span>
                 <span>مساعدة التثبيت</span>
               </a>
             </div>
 
             <div id="apk-status-notice" class="hidden rounded-2xl bg-[#FFBF69]/20 border border-[#FF9F1C]/40 px-4 py-3 text-xs sm:text-sm font-bold text-[#0F172A] flex flex-col sm:flex-row items-center justify-between gap-2">
               <span class="flex items-center gap-2">
-                <i class="fa-solid fa-circle-info text-[#FF9F1C]"></i>
-                <span>ملف الـ APK المباشر غير مرفوع على الخادم حالياً — يمكنك طلب أحدث نسخة فوراً عبر واتساب.</span>
+                <span class="text-[#FF9F1C]">` + LucideIcon("info", "w-4 h-4") + `</span>
+                <span>ملف التطبيق المباشر غير مرفوع على الخادم حالياً — يمكنك طلب أحدث نسخة فوراً عبر واتساب.</span>
               </span>
               <a href="https://wa.me/9647874500747?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%D8%8C%20%D8%A3%D8%B1%D8%AC%D9%88%20%D8%A5%D8%B1%D8%B3%D8%A7%D9%84%20%D9%86%D8%B3%D8%AE%D8%A9%20APK%20%D8%A7%D9%84%D8%AD%D8%AF%D9%8A%D8%AB%D8%A9%20%D9%85%D9%86%20%D8%AA%D8%B7%D8%A8%D9%8A%D9%82%20VENUS%20POS" target="_blank" rel="noopener" class="px-3.5 py-1.5 rounded-xl bg-[#2EC4B6] text-white text-xs font-extrabold whitespace-nowrap">طلب عبر واتساب</a>
             </div>
@@ -140,11 +140,11 @@ func BuildDownloadHTML() string {
       <!-- SHA-256 CHECKSUM -->
       <div id="sha-container" class="hidden mt-4 p-4 rounded-2xl bg-[#CBF3F0]/30 border border-[#CBF3F0] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="min-w-0">
-          <span class="block text-[11px] font-extrabold text-[#1FA396] mb-1"><i class="fa-solid fa-shield-halved ml-1"></i>بصمة التحقق SHA-256</span>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#1FA396] mb-1">` + LucideIcon("shield-check", "w-4 h-4") + `<span>بصمة التحقق الرقمية</span></span>
           <code id="meta-sha" class="block text-[11px] font-mono text-[#0F172A] break-all" dir="ltr"></code>
         </div>
         <button type="button" onclick="copyChecksum()" class="px-3.5 py-2 rounded-xl bg-white border border-[#2EC4B6]/30 hover:bg-[#CBF3F0] text-xs font-extrabold text-[#0F172A] flex-shrink-0 transition flex items-center gap-1.5">
-          <i class="fa-regular fa-copy text-[#1FA396]"></i>
+          <span class="text-[#1FA396]">` + LucideIcon("copy", "w-4 h-4") + `</span>
           <span id="copy-sha-label">نسخ البصمة</span>
         </button>
       </div>
@@ -188,19 +188,19 @@ func BuildDownloadHTML() string {
       </div>
       <ul class="space-y-3 text-sm font-semibold text-[#475569]">
         <li class="flex items-start gap-2.5">
-          <i class="fa-solid fa-circle-check text-[#2EC4B6] mt-1"></i>
-          <span>هوية بصرية موحدة جديدة وشعار <strong class="text-[#0F172A]">VENUS POS</strong> بألوان الأخضر البحري والعنبري المضيء.</span>
+          <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
+          <span>هوية بصرية موحدة جديدة وشعار <strong class="text-[#0F172A]">فينوس</strong> بألوان الأخضر البحري والعنبري المضيء.</span>
         </li>
         <li class="flex items-start gap-2.5">
-          <i class="fa-solid fa-circle-check text-[#2EC4B6] mt-1"></i>
+          <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
           <span>تحسين استقرار تسجيل الدخول، عزل بيانات كل مشترك عند التبديل بين الحسابات، ودعم كامل لتسريع المزامنة اللحظية.</span>
         </li>
         <li class="flex items-start gap-2.5">
-          <i class="fa-solid fa-circle-check text-[#FF9F1C] mt-1"></i>
-          <span>تحسين عرض الشاشات العربية RTL على مختلف مقاسات الهواتف وإلغاء أي تداخل بصري في البطاقات ولوحة التحكم.</span>
+          <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
+          <span>تحسين عرض الشاشات العربية على مختلف مقاسات الهواتف وتوحيد الأيقونات الخطية في التطبيق والمنصة.</span>
         </li>
         <li class="flex items-start gap-2.5">
-          <i class="fa-solid fa-circle-check text-[#FF9F1C] mt-1"></i>
+          <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
           <span>تأمين بوابة زين كاش مع عزل تام بين تغذية المحفظة وتفعيل الباقات ومنع العمليات المكررة.</span>
         </li>
       </ul>

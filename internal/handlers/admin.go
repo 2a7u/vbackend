@@ -359,6 +359,17 @@ func (h *AdminHandler) AdminUpdateUser(c *fiber.Ctx) error {
 	}
 	defer tx.Rollback(c.Context())
 
+	var targetRole, targetEmail string
+	if err := tx.QueryRow(c.Context(), `SELECT COALESCE(role, ''), COALESCE(email, '') FROM users WHERE id = $1`, id).Scan(&targetRole, &targetEmail); err != nil {
+		if err == pgx.ErrNoRows {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if strings.EqualFold(targetRole, "system") || strings.HasSuffix(strings.ToLower(targetEmail), "@venus.internal") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "لا يمكن تعديل أو حذف حسابات النظام الداخلية"})
+	}
+
 	if req.Email != nil {
 		e := strings.ToLower(strings.TrimSpace(*req.Email))
 		if !validEmail(e) {
@@ -477,8 +488,16 @@ func (h *AdminHandler) AdminDeleteUser(c *fiber.Ctx) error {
 	if cl != nil && cl.UserID == id {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "cannot delete your own admin account"})
 	}
-	var email, name string
-	_ = h.Pool.QueryRow(c.Context(), `SELECT email, full_name FROM users WHERE id = $1`, id).Scan(&email, &name)
+	var email, name, role string
+	if err := h.Pool.QueryRow(c.Context(), `SELECT COALESCE(email, ''), COALESCE(full_name, ''), COALESCE(role, '') FROM users WHERE id = $1`, id).Scan(&email, &name, &role); err != nil {
+		if err == pgx.ErrNoRows {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if strings.EqualFold(role, "system") || strings.HasSuffix(strings.ToLower(email), "@venus.internal") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "لا يمكن تعديل أو حذف حسابات النظام الداخلية"})
+	}
 	res, err := h.Pool.Exec(c.Context(), `DELETE FROM users WHERE id = $1`, id)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
@@ -688,6 +707,17 @@ func (h *AdminHandler) AdminAdjustWallet(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
 	defer tx.Rollback(c.Context())
+
+	var targetRole, targetEmail string
+	if err := tx.QueryRow(c.Context(), `SELECT COALESCE(role, ''), COALESCE(email, '') FROM users WHERE id = $1`, id).Scan(&targetRole, &targetEmail); err != nil {
+		if err == pgx.ErrNoRows {
+			return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "user not found"})
+		}
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if strings.EqualFold(targetRole, "system") || strings.HasSuffix(strings.ToLower(targetEmail), "@venus.internal") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "لا يمكن تعديل رصيد حسابات النظام الداخلية"})
+	}
 
 	// Fraud check if debit
 	if amountIQD < 0 && h.FraudEngine != nil {
@@ -1006,11 +1036,11 @@ func (h *AdminHandler) GetAdminStats(c *fiber.Ctx) error {
 		totalAdmins        int64
 		totalWalletBalance float64
 	)
-	_ = h.Pool.QueryRow(ctx, `SELECT 
-		COUNT(*) FILTER (WHERE role = 'subscriber'),
-		COUNT(*) FILTER (WHERE role = 'subscriber' AND (status = 'active' OR status IS NULL)),
-		COUNT(*) FILTER (WHERE role = 'admin'),
-		COALESCE(SUM(wallet_balance), 0)
+	_ = h.Pool.QueryRow(ctx, `SELECT
+		COUNT(*) FILTER (WHERE COALESCE(role, '') NOT IN ('admin', 'superadmin', 'super_admin', 'platform_admin', 'system') AND lower(email) NOT LIKE '%@venus.internal'),
+		COUNT(*) FILTER (WHERE COALESCE(role, '') NOT IN ('admin', 'superadmin', 'super_admin', 'platform_admin', 'system') AND lower(email) NOT LIKE '%@venus.internal' AND (status = 'active' OR status IS NULL)),
+		COUNT(*) FILTER (WHERE COALESCE(role, '') IN ('admin', 'superadmin', 'super_admin', 'platform_admin') AND lower(email) NOT LIKE '%@venus.internal'),
+		COALESCE(SUM(wallet_balance) FILTER (WHERE COALESCE(role, '') <> 'system' AND lower(email) NOT LIKE '%@venus.internal'), 0)
 		FROM users`).Scan(&totalSubscribers, &activeSubscribers, &totalAdmins, &totalWalletBalance)
 
 	var (

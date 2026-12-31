@@ -36,7 +36,7 @@
 
         const lockBadge = document.getElementById('sub360-device-lock-badge');
         lockBadge.innerHTML = u.is_device_locked
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600 border border-rose-200"><i class="fa-solid fa-lock text-[9px] ml-1"></i>مقفل على هذا الجهاز</span>'
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-[#EF4444] border border-rose-200">' + lucideIcon('lock', 'w-3 h-3') + 'مقفل على هذا الجهاز</span>'
           : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-600">غير مقيد</span>';
 
         const tbody = document.getElementById('sub360-ledger-table');
@@ -76,7 +76,7 @@
         const res = await apiFetch('/api/admin/users/' + userId + '/impersonate', { method: 'POST' });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'فشل توليد التوكن');
-        alert('توكن المعاينة (Read-Only - ساعة واحدة):\n\n' + data.token);
+        alert('رمز المعاينة للقراءة فقط (ساعة واحدة):\n\n' + data.token);
       } catch (err) {
         showToast(err.message, 'error');
       }
@@ -264,7 +264,7 @@
                   <td class="py-3 px-3">${a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">نشط</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">معطل</span>'}</td>
                   <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(a.created_at)}</td>
                   <td class="py-3 px-3 text-center">
-                    <button onclick="deleteAnnouncement(${a.id})" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-lg text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                    <button onclick="deleteAnnouncement(${a.id})" title="حذف" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-[#EF4444] rounded-lg transition">${lucideIcon('trash-2', 'w-4 h-4')}</button>
                   </td>
                 </tr>
               `).join('');
@@ -354,25 +354,49 @@
       ]);
     }
 
+    function unwrapConfigObj(v) {
+      let cur = v;
+      for (let i = 0; i < 3; i++) {
+        if (cur && typeof cur === 'object' && !Array.isArray(cur) && cur.value && typeof cur.value === 'object' && Object.keys(cur).length === 1) {
+          cur = cur.value;
+        } else {
+          break;
+        }
+      }
+      return (cur && typeof cur === 'object') ? cur : {};
+    }
+
+    function extractConfigText(val) {
+      if (val === undefined || val === null) return '';
+      if (typeof val === 'string') return val;
+      if (typeof val === 'object') {
+        return String(val.ar || val.message || val.text || val.value || '');
+      }
+      return String(val);
+    }
+
     async function loadAppConfigData() {
       try {
         const res = await apiFetch('/api/admin/app-config');
         const data = await res.json();
         if (res.ok && data) {
           if (data.maintenance_mode) {
-            document.getElementById('cfg-maintenance-toggle').checked = !!data.maintenance_mode.enabled;
-            document.getElementById('cfg-maintenance-msg').value = data.maintenance_mode.message || '';
+            const mm = unwrapConfigObj(data.maintenance_mode);
+            document.getElementById('cfg-maintenance-toggle').checked = !!mm.enabled;
+            document.getElementById('cfg-maintenance-msg').value = extractConfigText(mm.message);
           }
           if (data.force_update) {
-            document.getElementById('cfg-force-update-toggle').checked = !!data.force_update.is_forced;
-            document.getElementById('cfg-min-version').value = data.force_update.min_version || '1.0.0';
-            document.getElementById('cfg-update-url').value = data.force_update.update_url || '';
+            const fu = unwrapConfigObj(data.force_update);
+            document.getElementById('cfg-force-update-toggle').checked = !!fu.is_forced;
+            document.getElementById('cfg-min-version').value = extractConfigText(fu.min_version) || '1.1.0';
+            document.getElementById('cfg-update-url').value = extractConfigText(fu.update_url) || '';
           }
           if (data.feature_flags) {
-            document.getElementById('ff-zaincash').checked = !!data.feature_flags.zaincash_gateway;
-            document.getElementById('ff-vouchers').checked = !!data.feature_flags.voucher_vault;
-            document.getElementById('ff-trial').checked = !!data.feature_flags.free_trial;
-            document.getElementById('ff-debts').checked = !!data.feature_flags.debt_management;
+            const ff = unwrapConfigObj(data.feature_flags);
+            document.getElementById('ff-zaincash').checked = !!ff.zaincash_gateway;
+            document.getElementById('ff-vouchers').checked = !!ff.voucher_vault;
+            document.getElementById('ff-trial').checked = !!ff.free_trial;
+            document.getElementById('ff-debts').checked = !!ff.debt_management;
           }
         }
       } catch (e) {

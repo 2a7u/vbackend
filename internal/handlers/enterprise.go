@@ -386,7 +386,8 @@ func (h *EnterpriseHandler) ExportSubscribersCSV(c *fiber.Ctx) error {
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, email, full_name, store_name, phone, role, wallet_balance, credit_limit, status, plan_name, subscription_ends_at, created_at
 		 FROM users
-		 WHERE role = 'subscriber'
+		 WHERE COALESCE(role, '') NOT IN ('admin', 'superadmin', 'super_admin', 'platform_admin', 'system')
+		   AND lower(email) NOT LIKE '%@venus.internal'
 		 ORDER BY id ASC`,
 	)
 	if err != nil {

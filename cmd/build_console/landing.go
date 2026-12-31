@@ -13,11 +13,11 @@ func BuildLandingHTML() string {
   <title>فينوس — VENUS POS | نظام نقاط البيع والمحافظ الرقمية الأذكى في العراق</title>
   <meta name="description" content="نظام نقاط البيع والمحافظ الرقمية الأذكى في العراق: بيع الشرائح، البطاقات الرقمية المشفرة، الديون والأقساط مع تذكير واتساب، الطباعة الحرارية، والمحفظة مع زين كاش.">
   <meta name="theme-color" content="#2EC4B6">
-  <link rel="icon" type="image/png" href="/assets/appicon.png">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="alternate icon" type="image/png" href="/assets/appicon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -71,17 +71,17 @@ func BuildLandingHTML() string {
 
       <div class="hidden sm:flex items-center gap-2.5">
         <a href="/download" class="px-4 py-2 rounded-xl bg-[#FF9F1C] hover:bg-[#E58A0B] text-white text-xs sm:text-sm font-extrabold shadow-sm shadow-[#FF9F1C]/25 transition flex items-center gap-2">
-          <i class="fa-brands fa-android text-sm"></i>
+          ` + LucideIcon("download", "w-[18px] h-[18px]") + `
           <span>تحميل التطبيق</span>
         </a>
         <a href="/console" class="px-4 py-2 rounded-xl bg-[#CBF3F0]/60 hover:bg-[#CBF3F0] text-[#0F172A] border border-[#2EC4B6]/30 text-xs sm:text-sm font-extrabold transition flex items-center gap-2">
-          <i class="fa-solid fa-shield-halved text-[#1FA396] text-xs"></i>
+          <span class="text-[#1FA396]">` + LucideIcon("shield-check", "w-[18px] h-[18px]") + `</span>
           <span>لوحة الإدارة</span>
         </a>
       </div>
 
       <button type="button" onclick="toggleMobileNav()" aria-label="القائمة" class="md:hidden p-2.5 rounded-xl bg-[#CBF3F0]/50 text-[#0F172A] hover:bg-[#CBF3F0] transition">
-        <i id="mobile-menu-icon" class="fa-solid fa-bars text-base"></i>
+        <span id="mobile-menu-icon">` + LucideIcon("menu", "w-5 h-5") + `</span>
       </button>
     </div>
 
@@ -120,19 +120,19 @@ func BuildLandingHTML() string {
 
           <div class="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-3.5 pt-2">
             <a href="/download" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-[#FF9F1C] hover:bg-[#E58A0B] text-white font-black text-sm sm:text-base shadow-lg shadow-[#FF9F1C]/25 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2.5">
-              <i class="fa-solid fa-download text-base"></i>
+              ` + LucideIcon("download", "w-[18px] h-[18px]") + `
               <span>تحميل التطبيق</span>
             </a>
             <a href="/console" class="w-full sm:w-auto px-7 py-4 rounded-2xl bg-[#2EC4B6] hover:bg-[#1FA396] text-white font-black text-sm sm:text-base shadow-lg shadow-[#2EC4B6]/25 hover:-translate-y-0.5 transition-all flex items-center justify-center gap-2.5">
-              <i class="fa-solid fa-gauge-high text-base"></i>
+              ` + LucideIcon("layout-dashboard", "w-[18px] h-[18px]") + `
               <span>دخول لوحة الإدارة</span>
             </a>
           </div>
 
           <div class="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 pt-3 text-xs sm:text-sm font-bold text-[#475569]">
-            <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-[#2EC4B6]"></i>يعمل باللغة العربية بالكامل</span>
-            <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-[#2EC4B6]"></i>أسعار بالدينار العراقي (د.ع)</span>
-            <span class="inline-flex items-center gap-2"><i class="fa-solid fa-circle-check text-[#FF9F1C]"></i>دعم فني مباشر عبر واتساب</span>
+            <span class="inline-flex items-center gap-2"><span class="text-[#2EC4B6]">` + LucideIcon("check-circle", "w-4 h-4") + `</span>يعمل باللغة العربية بالكامل</span>
+            <span class="inline-flex items-center gap-2"><span class="text-[#2EC4B6]">` + LucideIcon("check-circle", "w-4 h-4") + `</span>أسعار بالدينار العراقي (د.ع)</span>
+            <span class="inline-flex items-center gap-2"><span class="text-[#FF9F1C]">` + LucideIcon("check-circle", "w-4 h-4") + `</span>دعم فني مباشر عبر واتساب</span>
           </div>
         </div>
 
@@ -159,53 +159,53 @@ func BuildLandingHTML() string {
               <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#CBF3F0]/30 border border-[#CBF3F0]">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl bg-[#2EC4B6] text-white flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-sim-card"></i>
+                    ` + LucideIcon("credit-card", "w-5 h-5") + `
                   </div>
                   <div>
-                    <div class="text-sm font-extrabold text-[#0F172A]">بيع شريحة + مسح ICCID</div>
+                    <div class="text-sm font-extrabold text-[#0F172A]">بيع شريحة + مسح الباركود</div>
                     <div class="text-[11px] font-semibold text-[#475569]">حساب تلقائي للتكلفة والربح الصافي</div>
                   </div>
                 </div>
-                <i class="fa-solid fa-chevron-left text-xs text-[#1FA396]"></i>
+                <span class="text-[#1FA396]">` + LucideIcon("chevron-left", "w-4 h-4") + `</span>
               </div>
 
               <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FFBF69]/20 border border-[#FFBF69]/60">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl bg-[#FF9F1C] text-white flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-key"></i>
+                    ` + LucideIcon("key-round", "w-5 h-5") + `
                   </div>
                   <div>
-                    <div class="text-sm font-extrabold text-[#0F172A]">سحب بطاقة PIN مشفرة</div>
+                    <div class="text-sm font-extrabold text-[#0F172A]">سحب بطاقة رقمية مشفرة</div>
                     <div class="text-[11px] font-semibold text-[#475569]">خزنة ذرية تمنع التكرار وتدعم الطباعة</div>
                   </div>
                 </div>
-                <i class="fa-solid fa-chevron-left text-xs text-[#E58A0B]"></i>
+                <span class="text-[#E58A0B]">` + LucideIcon("chevron-left", "w-4 h-4") + `</span>
               </div>
 
               <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl bg-[#2EC4B6]/15 text-[#1FA396] flex items-center justify-center flex-shrink-0">
-                    <i class="fa-solid fa-wallet"></i>
+                    ` + LucideIcon("wallet", "w-5 h-5") + `
                   </div>
                   <div>
                     <div class="text-sm font-extrabold text-[#0F172A]">دفع وتغذية زين كاش</div>
                     <div class="text-[11px] font-semibold text-[#475569]">عزل صارم بين المحفظة والاشتراكات</div>
                   </div>
                 </div>
-                <i class="fa-solid fa-chevron-left text-xs text-slate-400"></i>
+                <span class="text-slate-400">` + LucideIcon("chevron-left", "w-4 h-4") + `</span>
               </div>
 
               <div class="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-xl bg-[#FFBF69]/35 text-[#B45309] flex items-center justify-center flex-shrink-0">
-                    <i class="fa-brands fa-whatsapp text-lg"></i>
+                    ` + LucideIcon("message-circle", "w-5 h-5") + `
                   </div>
                   <div>
                     <div class="text-sm font-extrabold text-[#0F172A]">تذكير ديون واتساب</div>
                     <div class="text-[11px] font-semibold text-[#475569]">جدولة الأقساط ومشاركة وصل التسديد كصورة</div>
                   </div>
                 </div>
-                <i class="fa-solid fa-chevron-left text-xs text-slate-400"></i>
+                <span class="text-slate-400">` + LucideIcon("chevron-left", "w-4 h-4") + `</span>
               </div>
             </div>
 
@@ -234,7 +234,7 @@ func BuildLandingHTML() string {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
       <div class="text-center max-w-2xl mx-auto space-y-3">
         <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#CBF3F0] text-[#0F172A] text-xs font-extrabold">
-          <i class="fa-solid fa-sparkles text-[#1FA396]"></i>
+          <span class="text-[#1FA396]">` + LucideIcon("sparkles", "w-4 h-4") + `</span>
           مميزات تشغيلية حقيقية
         </span>
         <h2 class="text-2xl sm:text-4xl font-black text-[#0F172A]">كل ما تحتاجه نقطة البيع في مكان واحد</h2>
@@ -245,28 +245,28 @@ func BuildLandingHTML() string {
 
       <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#2EC4B6] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-sim-card"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center">
+            ` + LucideIcon("credit-card", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">بيع الشرائح وإدارة المخزون</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
-            إدخال دفعات الشرائح عبر مسح باركود ICCID بالكاميرا، تتبع الحالة والمخزون، وحساب صافي الأرباح والعمولات تلقائياً في كل عملية بيع.
+            إدخال دفعات الشرائح عبر مسح الباركود بالكاميرا، تتبع الحالة والمخزون، وحساب صافي الأرباح والعمولات تلقائياً في كل عملية بيع.
           </p>
         </div>
 
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#FF9F1C] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-lock"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center">
+            ` + LucideIcon("lock", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">البطاقات الرقمية المشفرة</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
-            خزنة آمنة لكروت الاتصالات والإنترنت الضوئي والألعاب بتشفير كامل وسحب ذري (FOR UPDATE) يضمن عدم تكرار أي كود بين المشتركين.
+            خزنة آمنة لكروت الاتصالات والإنترنت الضوئي والألعاب بتشفير كامل وسحب ذري يضمن عدم تكرار أي كود بين المشتركين.
           </p>
         </div>
 
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#2EC4B6] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center">
+            ` + LucideIcon("receipt-text", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">الديون والأقساط مع تذكير واتساب</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
@@ -275,18 +275,18 @@ func BuildLandingHTML() string {
         </div>
 
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#FF9F1C] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-print"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center">
+            ` + LucideIcon("printer", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">طباعة الوصولات الحرارية</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
-            ربط مباشر مع طابعات Bluetooth و Wi-Fi الحرارية، استوديو تخصيص ترويسة وتذييل الوصل باسم المحل، وطباعة تقارير Z اليومية.
+            ربط مباشر مع الطابعات الحرارية اللاسلكية، استوديو تخصيص ترويسة وتذييل الوصل باسم المحل، وطباعة تقارير الإغلاق اليومية.
           </p>
         </div>
 
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#2EC4B6] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-wallet"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0] text-[#1FA396] flex items-center justify-center">
+            ` + LucideIcon("wallet", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">المحفظة المالية وزين كاش</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
@@ -295,12 +295,12 @@ func BuildLandingHTML() string {
         </div>
 
         <div class="bg-white rounded-3xl p-6 border border-slate-200/80 hover:border-[#FF9F1C] shadow-sm hover:shadow-md transition space-y-4">
-          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center text-xl">
-            <i class="fa-solid fa-cloud-arrow-up"></i>
+          <div class="w-12 h-12 rounded-2xl bg-[#FFBF69]/35 text-[#E58A0B] flex items-center justify-center">
+            ` + LucideIcon("upload-cloud", "w-6 h-6") + `
           </div>
           <h3 class="text-lg font-black text-[#0F172A]">مزامنة فورية ونسخ احتياطي</h3>
           <p class="text-sm font-medium text-[#475569] leading-relaxed">
-            تحديثات لحظية عبر WebSocket، حفظ محلي سريع (Drift SQLite)، وتصدير تقارير Excel و PDF ونسخ احتياطي شامل بضغطة زر.
+            تحديثات لحظية، حفظ محلي سريع، وتصدير تقارير شاملة ونسخ احتياطي كامل بضغطة زر.
           </p>
         </div>
       </div>
@@ -312,7 +312,7 @@ func BuildLandingHTML() string {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
       <div class="text-center max-w-2xl mx-auto space-y-3">
         <span class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#FFBF69]/35 text-[#0F172A] text-xs font-extrabold">
-          <i class="fa-solid fa-crown text-[#FF9F1C]"></i>
+          <span class="text-[#FF9F1C]">` + LucideIcon("crown", "w-4 h-4") + `</span>
           باقات اشتراك مرنة وواضحة
         </span>
         <h2 class="text-2xl sm:text-4xl font-black text-[#0F172A]">اختر الباقة المناسبة لنقطة بيعك</h2>
@@ -334,9 +334,9 @@ func BuildLandingHTML() string {
             </div>
             <p class="text-xs font-bold text-[#475569]">المدة: 30 يوم</p>
             <ul class="space-y-2.5 text-sm font-semibold text-[#475569] pt-3 border-t border-slate-100">
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#2EC4B6]"></i><span>بيع الشرائح والبطاقات الرقمية</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#2EC4B6]"></i><span>إدارة الديون والأقساط</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#2EC4B6]"></i><span>الطباعة الحرارية والمزامنة الفورية</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#2EC4B6]">` + LucideIcon("check", "w-4 h-4") + `</span><span>بيع الشرائح والبطاقات الرقمية</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#2EC4B6]">` + LucideIcon("check", "w-4 h-4") + `</span><span>إدارة الديون والأقساط</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#2EC4B6]">` + LucideIcon("check", "w-4 h-4") + `</span><span>الطباعة الحرارية والمزامنة الفورية</span></li>
             </ul>
           </div>
           <a href="/download" class="mt-7 w-full py-3 rounded-2xl bg-[#CBF3F0]/70 hover:bg-[#2EC4B6] text-[#0F172A] hover:text-white font-extrabold text-sm text-center transition">ابدأ الآن</a>
@@ -353,9 +353,9 @@ func BuildLandingHTML() string {
             </div>
             <p class="text-xs font-bold text-[#475569]">المدة: 180 يوم</p>
             <ul class="space-y-2.5 text-sm font-semibold text-[#475569] pt-3 border-t border-slate-100">
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#FF9F1C]"></i><span>كافة مميزات الباقة الاقتصادية</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#FF9F1C]"></i><span>نسخ احتياطي وتصدير تقارير متقدم</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#FF9F1C]"></i><span>أولوية الدعم الفني عبر واتساب</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#FF9F1C]">` + LucideIcon("check", "w-4 h-4") + `</span><span>كافة مميزات الباقة الاقتصادية</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#FF9F1C]">` + LucideIcon("check", "w-4 h-4") + `</span><span>نسخ احتياطي وتصدير تقارير متقدم</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#FF9F1C]">` + LucideIcon("check", "w-4 h-4") + `</span><span>أولوية الدعم الفني عبر واتساب</span></li>
             </ul>
           </div>
           <a href="/download" class="mt-7 w-full py-3 rounded-2xl bg-[#FF9F1C] hover:bg-[#E58A0B] text-white font-extrabold text-sm text-center shadow-md shadow-[#FF9F1C]/20 transition">حمّل واشترك</a>
@@ -372,9 +372,9 @@ func BuildLandingHTML() string {
             </div>
             <p class="text-xs font-bold text-[#475569]">المدة: 365 يوم</p>
             <ul class="space-y-2.5 text-sm font-semibold text-[#475569] pt-3 border-t border-[#CBF3F0]">
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#1FA396]"></i><span>تشغيل كامل لمدة سنة بأقل تكلفة</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#1FA396]"></i><span>محفظة رقمية وإدارة مالية شاملة</span></li>
-              <li class="flex items-center gap-2"><i class="fa-solid fa-check text-[#1FA396]"></i><span>دعم مخصص لنقاط البيع الكبيرة</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#1FA396]">` + LucideIcon("check", "w-4 h-4") + `</span><span>تشغيل كامل لمدة سنة بأقل تكلفة</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#1FA396]">` + LucideIcon("check", "w-4 h-4") + `</span><span>محفظة رقمية وإدارة مالية شاملة</span></li>
+              <li class="flex items-center gap-2"><span class="text-[#1FA396]">` + LucideIcon("check", "w-4 h-4") + `</span><span>دعم مخصص لنقاط البيع الكبيرة</span></li>
             </ul>
           </div>
           <a href="/download" class="mt-7 w-full py-3 rounded-2xl bg-[#2EC4B6] hover:bg-[#1FA396] text-white font-extrabold text-sm text-center transition">اختيار الباقة السنوية</a>
@@ -398,11 +398,11 @@ func BuildLandingHTML() string {
         </div>
         <div class="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto">
           <a href="/download" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-[#FF9F1C] hover:bg-[#E58A0B] text-white font-black text-sm shadow-lg transition flex items-center justify-center gap-2">
-            <i class="fa-brands fa-android text-base"></i>
-            <span>تحميل APK للأندرويد</span>
+            ` + LucideIcon("download", "w-[18px] h-[18px]") + `
+            <span>تحميل التطبيق للأندرويد</span>
           </a>
           <a href="https://wa.me/9647874500747" target="_blank" rel="noopener" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white hover:bg-[#CBF3F0] text-[#0F172A] font-black text-sm transition flex items-center justify-center gap-2">
-            <i class="fa-brands fa-whatsapp text-[#1FA396] text-base"></i>
+            <span class="text-[#1FA396]">` + LucideIcon("message-circle", "w-[18px] h-[18px]") + `</span>
             <span>تواصل واتساب</span>
           </a>
         </div>
@@ -444,13 +444,13 @@ func BuildLandingHTML() string {
           <ul class="space-y-2.5 text-sm text-slate-300 font-semibold">
             <li>
               <a href="https://wa.me/9647874500747" target="_blank" rel="noopener" class="inline-flex items-center gap-2 hover:text-[#2EC4B6] transition" dir="ltr">
-                <i class="fa-brands fa-whatsapp text-[#2EC4B6]"></i>
+                <span class="text-[#2EC4B6]">` + LucideIcon("message-circle", "w-4 h-4") + `</span>
                 <span>+964 787 450 0747</span>
               </a>
             </li>
             <li>
               <span class="inline-flex items-center gap-2 text-slate-400">
-                <i class="fa-solid fa-globe text-[#2EC4B6]"></i>
+                <span class="text-[#2EC4B6]">` + LucideIcon("globe", "w-4 h-4") + `</span>
                 <span>v.urukiq.com</span>
               </span>
             </li>
@@ -471,7 +471,7 @@ func BuildLandingHTML() string {
       const icon = document.getElementById('mobile-menu-icon');
       if (!nav) return;
       const hidden = nav.classList.toggle('hidden');
-      if (icon) icon.className = hidden ? 'fa-solid fa-bars text-base' : 'fa-solid fa-xmark text-base';
+      if (icon) icon.innerHTML = hidden ? ` + "`" + LucideIcon("menu", "w-5 h-5") + "`" + ` : ` + "`" + LucideIcon("x", "w-5 h-5") + "`" + `;
     }
 
     function escapeHtml(str) {
@@ -552,7 +552,7 @@ func BuildLandingHTML() string {
               '</div>' +
               '<p class="text-xs font-bold text-[#475569]">المدة: ' + days + ' يوم</p>' +
               '<ul class="space-y-2.5 text-sm font-semibold text-[#475569] pt-3 border-t ' + (isAnnual ? 'border-[#CBF3F0]' : 'border-slate-100') + '">' +
-                perks.map(pk => '<li class="flex items-center gap-2"><i class="fa-solid fa-check ' + checkClass + '"></i><span>' + escapeHtml(pk) + '</span></li>').join('') +
+                perks.map(pk => '<li class="flex items-center gap-2"><span class="' + checkClass + '">' + ` + "`" + LucideIcon("check", "w-4 h-4") + "`" + ` + '</span><span>' + escapeHtml(pk) + '</span></li>').join('') +
               '</ul>' +
             '</div>' +
             '<a href="/download" class="mt-7 w-full py-3 rounded-2xl font-extrabold text-sm text-center transition ' + btnClass + '">ابدأ الآن</a>' +

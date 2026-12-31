@@ -52,4 +52,17 @@ func TestAppConfigHelpers(t *testing.T) {
 	if reqUpdateOld {
 		t.Fatalf("expected version 2.0.1 to not require forced update")
 	}
+
+	// Ensure nested maintenance_mode message object normalizes cleanly to a flat string
+	_ = svc.Set(nil, "maintenance_mode", map[string]any{
+		"value": map[string]any{
+			"enabled": true,
+			"message": map[string]any{"ar": "تحديث مجدول للنظام"},
+		},
+	}, 1)
+	m := svc.Get("maintenance_mode")
+	msg, ok := m["message"].(string)
+	if !ok || msg != "تحديث مجدول للنظام" {
+		t.Fatalf("expected flat maintenance message string, got %#v", m["message"])
+	}
 }

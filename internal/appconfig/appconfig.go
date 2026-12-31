@@ -36,6 +36,59 @@ func NewService(pool *pgxpool.Pool, hub Broadcaster) *Service {
 	return s
 }
 
+// extractString safely pulls a flat Arabic/text string out of nested JSON maps
+// so `[object Object]` is never returned or rendered by clients.
+func extractString(v any) string {
+	switch x := v.(type) {
+	case string:
+		return strings.TrimSpace(x)
+	case map[string]any:
+		for _, k := range []string{"ar", "message", "text", "value"} {
+			if inner, ok := x[k]; ok {
+				if s := extractString(inner); s != "" {
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
+// normalizeConfigValue unwraps accidental {"value": {...}} envelopes and
+// guarantees maintenance_mode.message is always a flat string.
+func normalizeConfigValue(key string, val map[string]any) map[string]any {
+	if val == nil {
+		return make(map[string]any)
+	}
+	for i := 0; i < 3; i++ {
+		if len(val) == 1 {
+			if inner, ok := val["value"].(map[string]any); ok {
+				val = inner
+				continue
+			}
+		}
+		break
+	}
+	out := make(map[string]any, len(val))
+	for k, v := range val {
+		out[k] = v
+	}
+	if key == "maintenance_mode" {
+		if rawMsg, exists := out["message"]; exists {
+			out["message"] = extractString(rawMsg)
+		}
+	}
+	if key == "force_update" {
+		if rawURL, exists := out["update_url"]; exists {
+			out["update_url"] = extractString(rawURL)
+		}
+		if rawVer, exists := out["min_version"]; exists {
+			out["min_version"] = extractString(rawVer)
+		}
+	}
+	return out
+}
+
 func (s *Service) RefreshCache(ctx context.Context) error {
 	if s.Pool == nil {
 		return nil
@@ -53,7 +106,7 @@ func (s *Service) RefreshCache(ctx context.Context) error {
 		if err := rows.Scan(&key, &raw); err == nil {
 			var val map[string]any
 			if json.Unmarshal(raw, &val) == nil {
-				newCache[key] = val
+				newCache[key] = normalizeConfigValue(key, val)
 			}
 		}
 	}
@@ -81,6 +134,7 @@ func (s *Service) Get(key string) map[string]any {
 }
 
 func (s *Service) Set(ctx context.Context, key string, val map[string]any, updatedBy int64) error {
+	val = normalizeConfigValue(key, val)
 	if s.Pool != nil {
 		raw, err := json.Marshal(val)
 		if err != nil {

@@ -71,65 +71,109 @@
 
     async function loadZainCashTransactions() {
       const tbody = document.getElementById('zaincash-table-body');
-      if (!tbody) return;
+      const mobileCards = document.getElementById('zaincash-mobile-cards');
+      if (!tbody && !mobileCards) return;
       try {
         const res = await apiFetch('/api/admin/zaincash-transactions');
         const data = await res.json();
         if (res.ok && Array.isArray(data)) {
           if (data.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات زين كاش مسجلة</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات زين كاش مسجلة</td></tr>';
+            if (mobileCards) mobileCards.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs font-bold">لا توجد حركات زين كاش مسجلة</div>';
             return;
           }
-          tbody.innerHTML = data.map(tx => {
-            const purposeBadge = tx.purpose === 'subscription'
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/20 text-slate-900">تفعيل باقة</span>'
-              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">شحن محفظة</span>';
-            const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/55 text-[#1FA396]' : 'bg-[#FFBF69]/20 text-slate-700';
-            return `
-              <tr class="hover:bg-slate-50 transition">
-                <td class="py-3 px-3 font-mono font-bold text-slate-600">#${tx.id}</td>
-                <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</td>
-                <td class="py-3 px-3">${purposeBadge}</td>
-                <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(tx.amount)}</td>
-                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${statusColor}">${escapeHtml(tx.status)}</span></td>
-                <td class="py-3 px-3 font-mono text-[11px] text-slate-500">${escapeHtml(tx.transaction_id || tx.order_id || '—')}</td>
-                <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(tx.created_at)}</td>
-              </tr>
-            `;
-          }).join('');
+          if (mobileCards) {
+            mobileCards.innerHTML = data.map(tx => {
+              const purposeBadge = tx.purpose === 'subscription'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/25 text-[#0F172A]">تفعيل باقة</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">شحن محفظة</span>';
+              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/60 text-[#1FA396]' : 'bg-[#FFBF69]/25 text-[#B45309]';
+              return `
+                <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-black text-xs text-[#0F172A]">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</span>
+                    <span class="font-black text-sm text-[#1FA396]">${formatIQD(tx.amount)}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px]">
+                    ${purposeBadge}
+                    <span class="px-2 py-0.5 rounded-full font-black ${statusColor}">${escapeHtml(tx.status === 'SUCCESS' ? 'مكتملة' : tx.status)}</span>
+                    <span class="text-slate-400">${formatBaghdad(tx.created_at)}</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+          if (tbody) {
+            tbody.innerHTML = data.map(tx => {
+              const purposeBadge = tx.purpose === 'subscription'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/25 text-[#0F172A]">تفعيل باقة</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/70 text-[#0F766E]">شحن محفظة</span>';
+              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/60 text-[#1FA396]' : 'bg-[#FFBF69]/25 text-[#B45309]';
+              return `
+                <tr class="hover:bg-slate-50 transition">
+                  <td class="py-3 px-3 font-mono font-bold text-[#475569]">#${tx.id}</td>
+                  <td class="py-3 px-3 font-bold text-[#0F172A]">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</td>
+                  <td class="py-3 px-3">${purposeBadge}</td>
+                  <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(tx.amount)}</td>
+                  <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${statusColor}">${escapeHtml(tx.status === 'SUCCESS' ? 'مكتملة' : tx.status)}</span></td>
+                  <td class="py-3 px-3 font-mono text-[11px] text-[#475569]" dir="ltr" style="text-align:right">${escapeHtml(tx.transaction_id || tx.order_id || '—')}</td>
+                  <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(tx.created_at)}</td>
+                </tr>
+              `;
+            }).join('');
+          }
         }
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-500 font-bold">خطأ في تحميل حركات زين كاش</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-[#EF4444] font-bold">خطأ في تحميل حركات زين كاش</td></tr>';
       }
     }
 
     async function loadLedgerEntries() {
       const tbody = document.getElementById('ledger-table-body');
-      if (!tbody) return;
+      const mobileCards = document.getElementById('ledger-mobile-cards');
+      if (!tbody && !mobileCards) return;
       try {
         const res = await apiFetch('/api/admin/fintech/ledger');
         const data = await res.json();
         const entries = Array.isArray(data) ? data : (data && Array.isArray(data.entries) ? data.entries : null);
         if (res.ok && entries) {
           if (entries.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات في السجل المالي</td></tr>';
+            if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400 font-bold">لا توجد حركات في السجل المالي</td></tr>';
+            if (mobileCards) mobileCards.innerHTML = '<div class="py-8 text-center text-slate-400 text-xs font-bold">لا توجد حركات في السجل المالي</div>';
             return;
           }
-          tbody.innerHTML = entries.map(entry => `
-            <tr class="hover:bg-slate-50 transition">
-              <td class="py-3 px-3 font-mono font-bold text-slate-600">#${entry.id}<span class="text-[10px] text-slate-400 block">${escapeHtml(entry.tx_id || '')}</span></td>
-              <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</td>
-              <td class="py-3 px-3 font-black text-rose-600">${entry.debit > 0 ? formatIQD(entry.debit) : '—'}</td>
-              <td class="py-3 px-3 font-black text-[#1FA396]">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
-              <td class="py-3 px-3 font-black text-slate-800">${formatIQD(entry.balance_after)}</td>
-              <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">${escapeHtml(entry.ref_type)}</span></td>
-              <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(entry.created_at)}</td>
-              <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" title="${escapeHtml(entry.hash || '')}">${entry.hash ? escapeHtml(entry.hash.substring(0, 16)) + '...' : '—'}</td>
-            </tr>
-          `).join('');
+          if (mobileCards) {
+            mobileCards.innerHTML = entries.map(entry => `
+              <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="font-black text-xs text-[#0F172A]">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">${escapeHtml(entry.ref_type)}</span>
+                </div>
+                <div class="flex items-center justify-between text-xs font-black">
+                  <span class="${entry.credit > 0 ? 'text-[#1FA396]' : 'text-[#EF4444]'}">${entry.credit > 0 ? '+' + formatIQD(entry.credit) : '-' + formatIQD(entry.debit)}</span>
+                  <span class="text-[#0F172A]">الرصيد: ${formatIQD(entry.balance_after)}</span>
+                </div>
+                <div class="text-[10px] text-slate-400">${formatBaghdad(entry.created_at)}</div>
+              </div>
+            `).join('');
+          }
+          if (tbody) {
+            tbody.innerHTML = entries.map(entry => `
+              <tr class="hover:bg-slate-50 transition">
+                <td class="py-3 px-3 font-mono font-bold text-[#475569]">#${entry.id}<span class="text-[10px] text-slate-400 block">${escapeHtml(entry.tx_id || '')}</span></td>
+                <td class="py-3 px-3 font-bold text-[#0F172A]">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</td>
+                <td class="py-3 px-3 font-black text-[#EF4444]">${entry.debit > 0 ? formatIQD(entry.debit) : '—'}</td>
+                <td class="py-3 px-3 font-black text-[#1FA396]">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
+                <td class="py-3 px-3 font-black text-[#0F172A]">${formatIQD(entry.balance_after)}</td>
+                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-[#0F766E]">${escapeHtml(entry.ref_type)}</span></td>
+                <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(entry.created_at)}</td>
+                <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" dir="ltr" title="${escapeHtml(entry.hash || '')}">${entry.hash ? escapeHtml(entry.hash.substring(0, 16)) + '...' : '—'}</td>
+              </tr>
+            `).join('');
+          }
         }
       } catch (err) {
-        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-rose-500 font-bold">خطأ في قراءة السجل المالي</td></tr>';
+        if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-[#EF4444] font-bold">خطأ في قراءة السجل المالي</td></tr>';
       }
     }
 
@@ -141,7 +185,7 @@
         const title = document.getElementById('integrity-status-title');
         const desc = document.getElementById('integrity-status-desc');
         const checked = document.getElementById('integrity-last-checked');
-        if (checked) checked.innerText = new Date().toLocaleTimeString('ar-IQ', { timeZone: 'Asia/Baghdad' });
+        if (checked) checked.innerText = new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Baghdad', hour: '2-digit', minute: '2-digit', hour12: true });
         if (!card || !title || !desc) return;
 
         if (res.ok && Array.isArray(alerts) && alerts.length > 0) {
@@ -360,7 +404,7 @@
                   <div class="flex items-center justify-between gap-2 pt-1">
                     <button onclick="openEditCardModal(${c.id})" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold">تعديل</button>
                     <button onclick="openUploadForCard(${c.id})" class="flex-1 py-1.5 bg-[#CBF3F0]/55 hover:bg-[#CBF3F0] text-[#0F766E] rounded-xl text-[11px] font-bold">رفع أكواد</button>
-                    <button onclick="deleteDigitalCard(${c.id}, '${escapeHtml(c.title)}')" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 rounded-xl text-xs"><i class="fa-solid fa-trash-can"></i></button>
+                    <button onclick="deleteDigitalCard(${c.id}, '${escapeHtml(c.title)}')" title="حذف" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-[#EF4444] rounded-xl transition">${lucideIcon('trash-2', 'w-4 h-4')}</button>
                   </div>
                 </div>
               `;

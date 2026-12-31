@@ -1,5 +1,13 @@
 package main
 
+// iosToggle renders a sleek iOS-style animated toggle switch bound to element id.
+func iosToggle(id string) string {
+	return `<label class="relative inline-flex items-center cursor-pointer flex-shrink-0">
+                  <input type="checkbox" id="` + id + `" class="sr-only peer">
+                  <div class="w-11 h-6 bg-slate-200 rounded-full peer peer-focus:ring-4 peer-focus:ring-[#CBF3F0] peer-checked:bg-[#2EC4B6] transition-colors after:content-[''] after:absolute after:top-0.5 after:right-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow-sm after:transition-transform peer-checked:after:-translate-x-5"></div>
+                </label>`
+}
+
 func GetTabsEnterprise() string {
 	return `        <!-- ========================================================================= -->
         <!-- TAB 6: SUPPORT TICKETS & IN-APP ANNOUNCEMENTS                             -->
@@ -7,26 +15,25 @@ func GetTabsEnterprise() string {
         <section id="tab-content-support" class="tab-pane hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 class="text-xl font-black text-slate-800">الدعم والتنبيهات</h2>
-              <p class="text-xs text-slate-500 mt-0.5">الرد على تذاكر الدعم الفني وإرسال الإعلانات والتعميمات داخل تطبيق الموبايل</p>
+              <h2 class="text-xl font-black text-[#0F172A]">الدعم والتنبيهات</h2>
+              <p class="text-xs text-[#475569] mt-0.5">الرد على تذاكر الدعم الفني وإرسال الإعلانات والتعميمات داخل التطبيق</p>
             </div>
-            <button onclick="openAddAnnouncementModal()" class="px-4 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl font-bold text-xs shadow-md shadow-brand/20 flex items-center gap-2 transition active:scale-[0.99]">
-              <i class="fa-solid fa-bullhorn"></i><span>إرسال تنبيه / إعلان جديد</span>
+            <button onclick="openAddAnnouncementModal()" class="px-4 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl font-bold text-xs shadow-md shadow-[#FF9F1C]/20 flex items-center gap-2 transition active:scale-[0.99]">
+              ` + LucideIcon("megaphone", "w-[18px] h-[18px]") + `<span>إرسال تنبيه جديد</span>
             </button>
           </div>
 
-          <!-- Support Tickets Table -->
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-4 space-y-3">
             <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-headset text-brand"></i><span>تذاكر الدعم الفني من المشتركين</span>
+              <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
+                <span class="text-[#2EC4B6]">` + LucideIcon("life-buoy", "w-[18px] h-[18px]") + `</span><span>تذاكر الدعم الفني من المشتركين</span>
               </h3>
-              <button onclick="loadSupportData()" class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold">تحديث</button>
+              <button onclick="loadSupportData()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl text-xs font-bold transition">تحديث</button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-right border-collapse text-xs">
                 <thead>
-                  <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold">
+                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[#475569] font-bold">
                     <th class="py-3 px-3">#</th>
                     <th class="py-3 px-3">المتجر / البريد</th>
                     <th class="py-3 px-3">الموضوع والرسالة</th>
@@ -43,15 +50,14 @@ func GetTabsEnterprise() string {
             </div>
           </div>
 
-          <!-- Broadcast Announcements List -->
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-4 space-y-3">
-            <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-              <i class="fa-solid fa-tower-broadcast text-[#1FA396]"></i><span>الإعلانات النشطة داخل التطبيق</span>
+            <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
+              <span class="text-[#1FA396]">` + LucideIcon("radio", "w-[18px] h-[18px]") + `</span><span>الإعلانات النشطة داخل التطبيق</span>
             </h3>
             <div class="overflow-x-auto">
               <table class="w-full text-right border-collapse text-xs">
                 <thead>
-                  <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold">
+                  <tr class="bg-slate-50/80 border-b border-slate-200 text-[#475569] font-bold">
                     <th class="py-3 px-3">العنوان</th>
                     <th class="py-3 px-3">المحتوى</th>
                     <th class="py-3 px-3">الجمهور</th>
@@ -69,98 +75,104 @@ func GetTabsEnterprise() string {
         </section>
 
         <!-- ========================================================================= -->
-        <!-- TAB 7: PLATFORM SETTINGS, AUDIT LOGS, FULL BACKUP & FACTORY RESET         -->
+        <!-- TAB 7: PLATFORM SETTINGS, AUDIT LOGS, FULL BACKUP & RESET                 -->
         <!-- ========================================================================= -->
         <section id="tab-content-appconfig" class="tab-pane hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 class="text-xl font-black text-slate-800">إعدادات المنصة والرقابة</h2>
-              <p class="text-xs text-slate-500 mt-0.5">الصيانة، التحديث الإجباري، الخدمات، سجل التدقيق والدخول، النسخ الاحتياطي الشامل، وإعادة الضبط</p>
+              <h2 class="text-xl font-black text-[#0F172A]">إعدادات المنصة والرقابة</h2>
+              <p class="text-xs text-[#475569] mt-0.5">الصيانة، التحديث الإجباري، خصائص النظام، سجل التدقيق والدخول، النسخ الاحتياطي، وتصفير البيانات</p>
             </div>
             <button onclick="downloadSecureBackup()" class="px-4 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-md shadow-[#2EC4B6]/20 flex items-center gap-2 transition">
-              <i class="fa-solid fa-download"></i><span>تحميل نسخة احتياطية شاملة (JSON)</span>
+              ` + LucideIcon("download", "w-[18px] h-[18px]") + `<span>تحميل نسخة احتياطية شاملة</span>
             </button>
           </div>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             <!-- Maintenance Mode -->
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-[#FFBF69]/20 text-[#D97706] flex items-center justify-center text-sm font-black"><i class="fa-solid fa-power-off"></i></div>
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-[#FFBF69]/25 text-[#D97706] flex items-center justify-center flex-shrink-0">` + LucideIcon("power", "w-[18px] h-[18px]") + `</div>
                   <div>
-                    <h3 class="text-sm font-black text-slate-800">وضع الصيانة (Kill-Switch)</h3>
-                    <p class="text-[11px] text-slate-400">تعطيل وصول المشتركين فورياً مع استثناء الإدارة</p>
+                    <h3 class="text-sm font-black text-[#0F172A]">وضع الصيانة</h3>
+                    <p class="text-[11px] text-[#475569]">تعطيل وصول المشتركين مؤقتاً مع استثناء الإدارة</p>
                   </div>
                 </div>
-                <input type="checkbox" id="cfg-maintenance-toggle" class="w-5 h-5 accent-brand cursor-pointer">
+                ` + iosToggle("cfg-maintenance-toggle") + `
               </div>
               <div>
-                <label class="text-[11px] font-bold text-slate-500 block mb-1">رسالة الصيانة المعروضة بالتطبيق:</label>
-                <input type="text" id="cfg-maintenance-msg" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-brand">
+                <label class="text-[11px] font-bold text-[#475569] block mb-1.5">رسالة الصيانة المعروضة بالتطبيق:</label>
+                <input type="text" id="cfg-maintenance-msg" placeholder="نجري حالياً تحديثاً مجدولاً لتحسين الخدمة..." class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-[#0F172A] outline-none focus:border-[#2EC4B6] focus:ring-2 focus:ring-[#CBF3F0]">
               </div>
-              <button onclick="saveMaintenanceConfig()" class="w-full py-2 bg-brand hover:bg-brand-dark text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ الصيانة</button>
+              <button onclick="saveMaintenanceConfig()" class="w-full py-2.5 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ وضع الصيانة</button>
             </div>
 
-            <!-- Force Update -->
+            <!-- التحديث الإجباري -->
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
-              <div class="flex items-center justify-between">
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-[#CBF3F0]/60 text-brand flex items-center justify-center text-sm font-black"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3">
+                  <div class="w-9 h-9 rounded-xl bg-[#CBF3F0]/60 text-[#1FA396] flex items-center justify-center flex-shrink-0">` + LucideIcon("upload-cloud", "w-[18px] h-[18px]") + `</div>
                   <div>
-                    <h3 class="text-sm font-black text-slate-800">إجبار التحديث (Force Update)</h3>
-                    <p class="text-[11px] text-slate-400">تحديث النسخ القديمة من التطبيق</p>
+                    <h3 class="text-sm font-black text-[#0F172A]">التحديث الإجباري</h3>
+                    <p class="text-[11px] text-[#475569]">إلزام النسخ القديمة من التطبيق بالتحديث</p>
                   </div>
                 </div>
-                <input type="checkbox" id="cfg-force-update-toggle" class="w-5 h-5 accent-brand cursor-pointer">
+                ` + iosToggle("cfg-force-update-toggle") + `
               </div>
-              <div class="grid grid-cols-2 gap-2">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label class="text-[11px] font-bold text-slate-500 block mb-1">الحد الأدنى للإصدار:</label>
-                  <input type="text" id="cfg-min-version" placeholder="1.0.0" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-brand">
+                  <label class="text-[11px] font-bold text-[#475569] block mb-1.5">الحد الأدنى للإصدار:</label>
+                  <input type="text" id="cfg-min-version" dir="ltr" style="text-align:left" placeholder="1.1.0" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#2EC4B6] focus:ring-2 focus:ring-[#CBF3F0]">
                 </div>
                 <div>
-                  <label class="text-[11px] font-bold text-slate-500 block mb-1">رابط التحميل المباشر:</label>
-                  <input type="text" id="cfg-update-url" placeholder="https://..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium outline-none focus:border-brand">
+                  <label class="text-[11px] font-bold text-[#475569] block mb-1.5">رابط التحميل المباشر:</label>
+                  <input type="url" id="cfg-update-url" dir="ltr" style="text-align:left" placeholder="https://v.urukiq.com/download" class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-[#0F172A] outline-none focus:border-[#2EC4B6] focus:ring-2 focus:ring-[#CBF3F0]">
                 </div>
               </div>
-              <button onclick="saveForceUpdateConfig()" class="w-full py-2 bg-brand hover:bg-brand-dark text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ إعدادات التحديث</button>
+              <button onclick="saveForceUpdateConfig()" class="w-full py-2.5 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ التحديث الإجباري</button>
             </div>
 
-            <!-- Feature Flags -->
+            <!-- خصائص النظام -->
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-4 md:col-span-2">
-              <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                <i class="fa-solid fa-toggle-on text-brand"></i><span>تفعيل وتعطيل الخدمات (Feature Flags)</span>
-              </h3>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-bold text-slate-700">
-                <label class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
-                  <input type="checkbox" id="ff-zaincash" class="accent-brand w-4 h-4"><span>بوابة زين كاش</span>
-                </label>
-                <label class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
-                  <input type="checkbox" id="ff-vouchers" class="accent-brand w-4 h-4"><span>بيع البطاقات</span>
-                </label>
-                <label class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
-                  <input type="checkbox" id="ff-trial" class="accent-brand w-4 h-4"><span>التجربة المجانية</span>
-                </label>
-                <label class="flex items-center gap-2 p-3 bg-slate-50 rounded-xl border border-slate-200 cursor-pointer">
-                  <input type="checkbox" id="ff-debts" class="accent-brand w-4 h-4"><span>الديون والآجل</span>
-                </label>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
+                  <span class="text-[#2EC4B6]">` + LucideIcon("toggle-right", "w-5 h-5") + `</span><span>خصائص النظام</span>
+                </h3>
+                <button onclick="saveFeatureFlagsConfig()" class="px-5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ الخصائص</button>
               </div>
-              <button onclick="saveFeatureFlagsConfig()" class="px-5 py-2 bg-brand hover:bg-brand-dark text-white rounded-xl font-bold text-xs shadow-sm transition">حفظ إعدادات الخدمات</button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-bold text-[#0F172A]">
+                <div class="flex items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <span>بوابة زين كاش</span>
+                  ` + iosToggle("ff-zaincash") + `
+                </div>
+                <div class="flex items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <span>بيع البطاقات</span>
+                  ` + iosToggle("ff-vouchers") + `
+                </div>
+                <div class="flex items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <span>التجربة المجانية</span>
+                  ` + iosToggle("ff-trial") + `
+                </div>
+                <div class="flex items-center justify-between gap-3 p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80">
+                  <span>الديون والآجل</span>
+                  ` + iosToggle("ff-debts") + `
+                </div>
+              </div>
             </div>
 
             <!-- Audit Trail -->
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3 md:col-span-2">
               <div class="flex items-center justify-between">
-                <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                  <i class="fa-solid fa-clock-rotate-left text-brand"></i><span>سجل التدقيق الجنائي (Audit Trail)</span>
+                <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
+                  <span class="text-[#2EC4B6]">` + LucideIcon("history", "w-[18px] h-[18px]") + `</span><span>سجل التدقيق والرقابة</span>
                 </h3>
-                <button onclick="loadAuditLogs()" class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs transition">تحديث السجل</button>
+                <button onclick="loadAuditLogs()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl font-bold text-xs transition">تحديث السجل</button>
               </div>
               <div class="overflow-x-auto max-h-80">
                 <table class="w-full text-right border-collapse text-xs">
                   <thead>
-                    <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold">
+                    <tr class="bg-slate-50/80 border-b border-slate-200 text-[#475569] font-bold">
                       <th class="py-2.5 px-3">#</th>
                       <th class="py-2.5 px-3">المنفذ</th>
                       <th class="py-2.5 px-3">الإجراء</th>
@@ -180,19 +192,19 @@ func GetTabsEnterprise() string {
             <!-- Login History -->
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3 md:col-span-2">
               <div class="flex items-center justify-between">
-                <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-                  <i class="fa-solid fa-shield-halved text-[#D97706]"></i><span>سجل محاولات الدخول (Login History)</span>
+                <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
+                  <span class="text-[#FF9F1C]">` + LucideIcon("shield-alert", "w-[18px] h-[18px]") + `</span><span>سجل محاولات الدخول</span>
                 </h3>
-                <button onclick="loadLoginHistory()" class="px-3 py-1.5 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-xl font-bold text-xs transition">تحديث</button>
+                <button onclick="loadLoginHistory()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl font-bold text-xs transition">تحديث</button>
               </div>
               <div class="overflow-x-auto max-h-64">
                 <table class="w-full text-right border-collapse text-xs">
                   <thead>
-                    <tr class="bg-slate-50/80 border-b border-slate-200 text-slate-500 font-bold">
+                    <tr class="bg-slate-50/80 border-b border-slate-200 text-[#475569] font-bold">
                       <th class="py-2.5 px-3">#</th>
                       <th class="py-2.5 px-3">البريد الإلكتروني</th>
                       <th class="py-2.5 px-3">الحالة</th>
-                      <th class="py-2.5 px-3">IP</th>
+                      <th class="py-2.5 px-3">عنوان الاتصال</th>
                       <th class="py-2.5 px-3">التوقيت (بغداد)</th>
                     </tr>
                   </thead>
@@ -203,21 +215,21 @@ func GetTabsEnterprise() string {
               </div>
             </div>
 
-            <!-- Safe Factory Reset -->
+            <!-- Platform Reset -->
             <div class="bg-rose-50/70 p-5 rounded-3xl border border-rose-200 shadow-sm space-y-3 md:col-span-2">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-start gap-3">
-                  <div class="w-10 h-10 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center text-base font-black flex-shrink-0">
-                    <i class="fa-solid fa-triangle-exclamation"></i>
+                  <div class="w-10 h-10 rounded-2xl bg-rose-100 text-[#EF4444] flex items-center justify-center flex-shrink-0">
+                    ` + LucideIcon("alert-triangle", "w-5 h-5") + `
                   </div>
                   <div>
-                    <h3 class="text-sm font-black text-rose-800">إعادة ضبط المصنع وتصفير البيانات (Factory Reset)</h3>
+                    <h3 class="text-sm font-black text-rose-800">تصفير بيانات المنصة</h3>
                     <p class="text-xs text-rose-600/90 mt-0.5">حذف جميع المشتركين التجريبيين والسجلات المالية والبطاقات والأكواد والعودة إلى الصفر مع الحفاظ على حساب المدير العام والباقات الافتراضية.</p>
                   </div>
                 </div>
-                <button onclick="triggerFactoryReset()" class="px-5 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-2xl font-black text-xs shadow-sm transition flex items-center justify-center gap-2 flex-shrink-0">
-                  <i class="fa-solid fa-rotate-left"></i>
-                  <span>تصفير المنصة إلى الصفر</span>
+                <button onclick="triggerFactoryReset()" class="px-5 py-2.5 bg-[#EF4444] hover:bg-rose-600 text-white rounded-2xl font-black text-xs shadow-sm transition flex items-center justify-center gap-2 flex-shrink-0">
+                  ` + LucideIcon("rotate-ccw", "w-4 h-4") + `
+                  <span>تصفير المنصة</span>
                 </button>
               </div>
             </div>
