@@ -42,7 +42,7 @@ ALTER TABLE credit_sales
     ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 
 UPDATE credit_sales
-   SET deleted_at = COALESCE(updated_at, created_at, now())
+   SET deleted_at = COALESCE(created_at, now())
  WHERE is_deleted = TRUE AND deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_credit_sales_active_user_created
