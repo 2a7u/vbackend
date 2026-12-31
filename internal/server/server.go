@@ -13,7 +13,9 @@ import (
 	"venus_backend/internal/auth"
 	"venus_backend/internal/config"
 	"venus_backend/internal/debts"
+	"venus_backend/internal/expenses"
 	"venus_backend/internal/middleware"
+	"venus_backend/internal/sims"
 )
 
 // New constructs the clean VENUS POS v2-clean Fiber application.
@@ -56,6 +58,8 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 		JWTTTL:    cfg.JWTTTL,
 	}
 	debtsH := &debts.Handler{Pool: pool}
+	simsH := &sims.Handler{Pool: pool}
+	expensesH := &expenses.Handler{Pool: pool}
 
 	v2 := app.Group("/api/v2")
 	v2.Post("/auth/register", authH.Register)
@@ -70,6 +74,19 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	protected.Delete("/debts/:client_id", debtsH.SoftDelete)
 	protected.Post("/debts/:client_id/payments", debtsH.AddPayment)
 	protected.Get("/debts/:client_id/payments", debtsH.ListPayments)
+
+	// Phase 2: Multi-carrier SIMs, Expenses & Daily Ledger Summary
+	protected.Get("/sims/inventory", simsH.ListInventory)
+	protected.Post("/sims/inventory/batch", simsH.BatchRestock)
+	protected.Delete("/sims/inventory/:client_id", simsH.SoftDeleteInventory)
+	protected.Post("/sims/sales", simsH.CreateSale)
+	protected.Get("/sims/sales", simsH.ListSales)
+	protected.Delete("/sims/sales/:client_id", simsH.SoftDeleteSale)
+
+	protected.Get("/expenses", expensesH.List)
+	protected.Post("/expenses", expensesH.Upsert)
+	protected.Delete("/expenses/:client_id", expensesH.SoftDelete)
+	protected.Get("/ledger/summary", expensesH.Summary)
 
 	return app
 }

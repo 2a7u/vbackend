@@ -150,46 +150,63 @@ CREATE TABLE IF NOT EXISTS vouchers (
     deleted_at     TIMESTAMPTZ NULL
 );
 
--- 9. sim_inventory (Phase 2-4)
+-- 9. sim_inventory (Phase 2)
 CREATE TABLE IF NOT EXISTS sim_inventory (
-    id            BIGSERIAL PRIMARY KEY,
-    client_id     UUID NOT NULL,
-    user_id       BIGINT NOT NULL REFERENCES users(id),
-    operator      TEXT NOT NULL,
-    iccid         TEXT NOT NULL,
-    phone_number  TEXT,
-    batch_name    TEXT,
-    cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
-    sell_amount   BIGINT NOT NULL DEFAULT 0 CHECK (sell_amount >= 0),
-    reward_amount BIGINT NOT NULL DEFAULT 0 CHECK (reward_amount >= 0),
-    status        TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold', 'void')),
-    sold_at       TIMESTAMPTZ,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    deleted_at    TIMESTAMPTZ NULL,
-    UNIQUE (user_id, client_id),
-    UNIQUE (user_id, iccid)
-);
-
--- 10. sim_sales (Phase 2-4)
-CREATE TABLE IF NOT EXISTS sim_sales (
-    id            BIGSERIAL PRIMARY KEY,
-    client_id     UUID NOT NULL,
-    user_id       BIGINT NOT NULL REFERENCES users(id),
-    sim_id        BIGINT REFERENCES sim_inventory(id),
-    operator      TEXT NOT NULL,
-    iccid         TEXT NOT NULL,
-    cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
-    sell_amount   BIGINT NOT NULL CHECK (sell_amount >= 0),
-    reward_amount BIGINT NOT NULL DEFAULT 0 CHECK (reward_amount >= 0),
-    profit_amount BIGINT NOT NULL DEFAULT 0,
-    note          TEXT,
-    sold_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    deleted_at    TIMESTAMPTZ NULL,
+    id              BIGSERIAL PRIMARY KEY,
+    client_id       UUID NOT NULL,
+    user_id         BIGINT NOT NULL REFERENCES users(id),
+    carrier         TEXT NOT NULL CHECK (carrier IN ('zain', 'asiacell', 'korek')),
+    iccid           TEXT NOT NULL,
+    phone_number    TEXT,
+    batch_name      TEXT,
+    cost_price      BIGINT NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
+    expected_bonus  BIGINT NOT NULL DEFAULT 0 CHECK (expected_bonus >= 0),
+    suggested_price BIGINT NOT NULL DEFAULT 0 CHECK (suggested_price >= 0),
+    status          TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold', 'void')),
+    sold_at         TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at      TIMESTAMPTZ NULL,
     UNIQUE (user_id, client_id)
 );
+
+CREATE UNIQUE INDEX IF NOT EXISTS idx_sim_inventory_user_iccid_active
+    ON sim_inventory (user_id, iccid)
+    WHERE deleted_at IS NULL;
+
+CREATE INDEX IF NOT EXISTS idx_sim_inventory_user_status_active
+    ON sim_inventory (user_id, carrier, status)
+    WHERE deleted_at IS NULL;
+
+-- 10. sim_sales (Phase 2)
+CREATE TABLE IF NOT EXISTS sim_sales (
+    id                 BIGSERIAL PRIMARY KEY,
+    client_id          UUID NOT NULL,
+    user_id            BIGINT NOT NULL REFERENCES users(id),
+    sim_inventory_id   BIGINT REFERENCES sim_inventory(id),
+    carrier            TEXT NOT NULL CHECK (carrier IN ('zain', 'asiacell', 'korek')),
+    bundle_name        TEXT NOT NULL DEFAULT '',
+    iccid              TEXT NOT NULL DEFAULT '',
+    sim_cost           BIGINT NOT NULL DEFAULT 0 CHECK (sim_cost >= 0),
+    credit_loaded      BIGINT NOT NULL DEFAULT 0 CHECK (credit_loaded >= 0),
+    carrier_bonus      BIGINT NOT NULL DEFAULT 0 CHECK (carrier_bonus >= 0),
+    carrier_commission BIGINT NOT NULL DEFAULT 0 CHECK (carrier_commission >= 0),
+    sale_price         BIGINT NOT NULL CHECK (sale_price >= 0),
+    net_profit         BIGINT NOT NULL DEFAULT 0,
+    cash_delta         BIGINT NOT NULL DEFAULT 0,
+    customer_name      TEXT,
+    customer_phone     TEXT,
+    note               TEXT,
+    sold_at            TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at         TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_sim_sales_user_sold_active
+    ON sim_sales (user_id, sold_at DESC)
+    WHERE deleted_at IS NULL;
 
 -- 11. credit_sales (Phase 2-4)
 CREATE TABLE IF NOT EXISTS credit_sales (
@@ -209,7 +226,7 @@ CREATE TABLE IF NOT EXISTS credit_sales (
     UNIQUE (user_id, client_id)
 );
 
--- 12. expenses (Phase 2-4)
+-- 12. expenses (Phase 2)
 CREATE TABLE IF NOT EXISTS expenses (
     id         BIGSERIAL PRIMARY KEY,
     client_id  UUID NOT NULL,
@@ -224,6 +241,10 @@ CREATE TABLE IF NOT EXISTS expenses (
     deleted_at TIMESTAMPTZ NULL,
     UNIQUE (user_id, client_id)
 );
+
+CREATE INDEX IF NOT EXISTS idx_expenses_user_spent_active
+    ON expenses (user_id, spent_at DESC)
+    WHERE deleted_at IS NULL;
 
 -- 13. tickets (Phase 2-4)
 CREATE TABLE IF NOT EXISTS tickets (
