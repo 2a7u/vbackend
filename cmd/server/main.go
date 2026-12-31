@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"venus_backend/internal/backups"
 	"venus_backend/internal/config"
 	"venus_backend/internal/db"
 	"venus_backend/internal/server"
@@ -36,7 +37,10 @@ func main() {
 	if err := db.InitSchema(ctx, pool); err != nil {
 		log.Fatalf("schema init failed: %v", err)
 	}
-	log.Println("VENUS v2-clean canonical schema verified (14 tables, zero auto-reset)")
+	log.Println("VENUS v2-clean canonical schema verified (zero auto-reset)")
+
+	backupSvc := backups.NewService(pool, cfg.BackupWorkerURL, cfg.BackupIngestToken)
+	backupSvc.StartScheduler(ctx)
 
 	app := server.New(pool, cfg)
 

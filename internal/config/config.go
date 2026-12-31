@@ -21,6 +21,15 @@ type Config struct {
 	ZainCashAPIURL         string
 	ZainCashRedirectURL    string
 	AllowZainCashSimulator bool
+	BackupWorkerURL        string
+	BackupIngestToken      string
+	AppReleaseVersion      string
+	AppReleaseBuild        string
+	AppReleaseDate         string
+	AppArm64URL            string
+	AppArm32URL            string
+	AppArm64Size           string
+	AppArm64Sha256         string
 }
 
 // Load reads and validates required environment configuration.
@@ -38,6 +47,15 @@ func Load() (Config, error) {
 		ZainCashAPIURL:         strings.TrimSpace(os.Getenv("ZAINCASH_API_URL")),
 		ZainCashRedirectURL:    strings.TrimSpace(os.Getenv("ZAINCASH_REDIRECT_URL")),
 		AllowZainCashSimulator: strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_ZAINCASH_SIMULATOR")), "true"),
+		BackupWorkerURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("BACKUP_WORKER_URL")), "/"),
+		BackupIngestToken:      strings.TrimSpace(os.Getenv("BACKUP_INGEST_TOKEN")),
+		AppReleaseVersion:      getenv("APP_RELEASE_VERSION", "2.0.0"),
+		AppReleaseBuild:        getenv("APP_RELEASE_BUILD", "1"),
+		AppReleaseDate:         getenv("APP_RELEASE_DATE", "2026-12-31"),
+		AppArm64URL:            getenv("APP_ARM64_URL", "https://dl.urukiq.com/venus-pos-arm64-v8a.apk"),
+		AppArm32URL:            getenv("APP_ARM32_URL", "https://dl.urukiq.com/venus-pos-armeabi-v7a.apk"),
+		AppArm64Size:           getenv("APP_ARM64_SIZE", "24.6 MB"),
+		AppArm64Sha256:         strings.TrimSpace(os.Getenv("APP_ARM64_SHA256")),
 	}
 
 	if cfg.DatabaseURL == "" {

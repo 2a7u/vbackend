@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     phone                   TEXT NOT NULL UNIQUE,
     email                   TEXT NOT NULL UNIQUE,
     password_hash           TEXT NOT NULL,
-    role                    TEXT NOT NULL DEFAULT 'subscriber' CHECK (role IN ('subscriber', 'admin', 'system')),
+    role                    TEXT NOT NULL DEFAULT 'subscriber' CHECK (role IN ('subscriber', 'admin', 'superadmin', 'system')),
     wallet_balance          BIGINT NOT NULL DEFAULT 0,
     plan_key                TEXT NOT NULL DEFAULT 'free',
     subscription_expires_at TIMESTAMPTZ,
@@ -23,6 +23,21 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE INDEX IF NOT EXISTS idx_users_active ON users (id) WHERE deleted_at IS NULL AND is_active = TRUE;
+
+-- Ensure superadmin role is allowed on pre-existing Phase 1-3 databases.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'users_role_check'
+          AND conrelid = 'users'::regclass
+    ) THEN
+        ALTER TABLE users DROP CONSTRAINT users_role_check;
+    END IF;
+    ALTER TABLE users
+        ADD CONSTRAINT users_role_check
+        CHECK (role IN ('subscriber', 'admin', 'superadmin', 'system'));
+END $$;
 
 -- 2. debts (Phase 1)
 CREATE TABLE IF NOT EXISTS debts (
@@ -281,6 +296,23 @@ CREATE TABLE IF NOT EXISTS zaincash_orders (
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at     TIMESTAMPTZ NULL,
     UNIQUE (user_id, client_id)
+);
+
+-- 16. platform_config (Phase 4 — strictly plain string values, zero [object Object])
+CREATE TABLE IF NOT EXISTS platform_config (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 17. plan_overrides (Phase 4 — live editable pricing for the 3 official tiers)
+CREATE TABLE IF NOT EXISTS plan_overrides (
+    plan_key      TEXT PRIMARY KEY,
+    name_ar       TEXT NOT NULL,
+    duration_days INT NOT NULL CHECK (duration_days > 0),
+    price_iqd     BIGINT NOT NULL CHECK (price_iqd >= 0),
+    badge_ar      TEXT NOT NULL DEFAULT '',
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- 12. expenses (Phase 2)

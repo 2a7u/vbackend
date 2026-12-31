@@ -10,7 +10,9 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"venus_backend/internal/admin"
 	"venus_backend/internal/auth"
+	"venus_backend/internal/backups"
 	"venus_backend/internal/cards"
 	"venus_backend/internal/config"
 	"venus_backend/internal/debts"
@@ -62,6 +64,8 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 		panic("invalid VOUCHER_ENCRYPTION_KEY: " + err.Error())
 	}
 
+	backupSvc := backups.NewService(pool, cfg.BackupWorkerURL, cfg.BackupIngestToken)
+
 	authH := &auth.Handler{
 		Pool:      pool,
 		JWTSecret: cfg.JWTSecret,
@@ -73,6 +77,12 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	cardsH := &cards.Handler{Pool: pool, Vault: vaultCipher}
 	walletH := &wallet.Handler{Pool: pool}
 	subsH := &subscriptions.Handler{Pool: pool}
+	adminH := &admin.Handler{
+		Pool:    pool,
+		Vault:   vaultCipher,
+		Backups: backupSvc,
+		Cfg:     cfg,
+	}
 	zcH := &zaincash.Handler{
 		Pool: pool,
 		Cfg: zaincash.Config{
@@ -89,8 +99,9 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	v2.Post("/auth/register", authH.Register)
 	v2.Post("/auth/login", authH.Login)
 
-	// Public Phase 3 endpoints (plans catalog + signed ZainCash callbacks + gated simulator)
+	// Public Phase 3 & Phase 4 endpoints
 	v2.Get("/subscriptions/plans", subsH.ListPlans)
+	v2.Get("/app-release", adminH.AppRelease)
 	v2.Post("/payments/zaincash/webhook", zcH.Webhook)
 	v2.Get("/payments/zaincash/redirect", zcH.Redirect)
 	v2.Post("/payments/zaincash/simulator", zcH.Simulator)
@@ -130,6 +141,44 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	protected.Post("/subscriptions/buy-with-wallet", subsH.BuyWithWallet)
 
 	protected.Post("/payments/zaincash/init", zcH.Init)
+
+	// Phase 4: 7-Tab Executive Admin API (strictly admin / superadmin)
+	adm := protected.Group("/admin", middleware.RequireAdmin())
+	adm.Get("/stats", adminH.Stats)
+
+	adm.Get("/users", adminH.ListUsers)
+	adm.Get("/users/export", adminH.ExportUsersCSV)
+	adm.Post("/users", adminH.CreateUser)
+	adm.Put("/users/:id", adminH.UpdateUser)
+	adm.Post("/users/:id/device-lock", adminH.ToggleDeviceLock)
+	adm.Delete("/users/:id", adminH.SoftDeleteUser)
+
+	adm.Get("/plans", adminH.ListPlans)
+	adm.Put("/plans/:plan_key", adminH.UpdatePlan)
+	adm.Get("/activation-codes", adminH.ListActivationCodes)
+	adm.Post("/activation-codes", adminH.GenerateActivationCodes)
+
+	adm.Get("/wallets", adminH.ListWallets)
+	adm.Post("/wallets/:user_id/adjust", adminH.AdjustWallet)
+
+	adm.Get("/cards", adminH.ListCards)
+	adm.Post("/cards", adminH.CreateCard)
+	adm.Delete("/cards/:id", adminH.SoftDeleteCard)
+	adm.Post("/vouchers/upload", adminH.UploadVouchers)
+
+	adm.Get("/tickets", adminH.ListTickets)
+	adm.Put("/tickets/:id", adminH.ReplyTicket)
+	adm.Get("/announcements", adminH.ListAnnouncements)
+	adm.Post("/announcements", adminH.CreateAnnouncement)
+	adm.Delete("/announcements/:id", adminH.SoftDeleteAnnouncement)
+
+	adm.Get("/config", adminH.GetConfig)
+	adm.Put("/config", adminH.UpdateConfig)
+	adm.Post("/backups/run-nightly", adminH.RunNightlyBackup)
+	adm.Get("/backups/r2", adminH.ListR2Backups)
+
+	// Embedded Web Portal & strict host isolation (v.urukiq.com / console.urukiq.com / vapi.urukiq.com)
+	registerPortalRoutes(app)
 
 	return app
 }

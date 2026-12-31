@@ -51,23 +51,40 @@ func ParseToken(secret, tokenString string) (*Claims, error) {
 	return claims, nil
 }
 
-// RequireAuth validates the Bearer token and stores uid/role in Fiber locals.
+// RequireAuth validates the Bearer token (or ?token= query param for exports)
+// and stores uid/role in Fiber locals.
 func RequireAuth(secret string) fiber.Handler {
 	return func(c *fiber.Ctx) error {
+		var tokenStr string
 		header := strings.TrimSpace(c.Get(fiber.HeaderAuthorization))
-		if header == "" {
+		if header != "" {
+			parts := strings.SplitN(header, " ", 2)
+			if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
+				return Fail(c, fiber.StatusUnauthorized, "invalid_auth_header", "صيغة رمز الدخول غير صالحة")
+			}
+			tokenStr = strings.TrimSpace(parts[1])
+		} else if q := strings.TrimSpace(c.Query("token")); q != "" {
+			tokenStr = q
+		} else {
 			return Fail(c, fiber.StatusUnauthorized, "unauthorized", "يرجى تسجيل الدخول أولاً")
 		}
-		parts := strings.SplitN(header, " ", 2)
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") || strings.TrimSpace(parts[1]) == "" {
-			return Fail(c, fiber.StatusUnauthorized, "invalid_auth_header", "صيغة رمز الدخول غير صالحة")
-		}
-		claims, err := ParseToken(secret, strings.TrimSpace(parts[1]))
+		claims, err := ParseToken(secret, tokenStr)
 		if err != nil {
 			return Fail(c, fiber.StatusUnauthorized, "invalid_token", "انتهت صلاحية الجلسة، يرجى تسجيل الدخول مجدداً")
 		}
 		c.Locals(localUserIDKey, claims.UID)
 		c.Locals(localRoleKey, claims.Role)
+		return c.Next()
+	}
+}
+
+// RequireAdmin ensures the authenticated caller holds role `admin` or `superadmin`.
+func RequireAdmin() fiber.Handler {
+	return func(c *fiber.Ctx) error {
+		role := strings.ToLower(strings.TrimSpace(Role(c)))
+		if role != "admin" && role != "superadmin" {
+			return Fail(c, fiber.StatusForbidden, "forbidden", "هذا المسار مخصص لمديري المنصة فقط")
+		}
 		return c.Next()
 	}
 }
