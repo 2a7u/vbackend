@@ -1,932 +1,257 @@
--- =============================================================================
--- VENUS POS - PostgreSQL Schema (auto-applied idempotently on server startup)
--- Replaces Supabase. Every business table carries a NOT NULL user_id FK and all
--- access is isolated at the application layer: every query filters by the
--- authenticated user_id taken from the verified JWT (never from the request).
--- Conventions per Postgres best practices:
---   * bigint GENERATED ALWAYS AS IDENTITY primary keys
---   * text (not varchar), numeric(12,2) for money, timestamptz for time
---   * every FK indexed, composite indexes led by user_id
---   * short transactions with SELECT ... FOR UPDATE for balance mutations
--- =============================================================================
+-- VENUS POS v2-clean — Canonical PostgreSQL Schema (14 core tables)
+-- All money amounts are strictly BIGINT (whole IQD integers).
+-- No automatic truncation, reset, or hard deletion on financial records.
 
--- -----------------------------------------------------------------------------
--- users: subscribers + admins (replaces Supabase auth.users + profiles)
--- -----------------------------------------------------------------------------
+-- 1. users (Phase 1)
 CREATE TABLE IF NOT EXISTS users (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    email         TEXT NOT NULL UNIQUE,
-    password_hash TEXT NOT NULL,
-    full_name     TEXT NOT NULL DEFAULT '',
-    role          TEXT NOT NULL DEFAULT 'subscriber' CHECK (role IN ('subscriber', 'admin')),
-    is_approved   BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    id                      BIGSERIAL PRIMARY KEY,
+    full_name               TEXT NOT NULL,
+    shop_name               TEXT NOT NULL,
+    phone                   TEXT NOT NULL UNIQUE,
+    email                   TEXT NOT NULL UNIQUE,
+    password_hash           TEXT NOT NULL,
+    role                    TEXT NOT NULL DEFAULT 'subscriber' CHECK (role IN ('subscriber', 'admin', 'system')),
+    wallet_balance          BIGINT NOT NULL DEFAULT 0,
+    plan_key                TEXT NOT NULL DEFAULT 'free',
+    subscription_expires_at TIMESTAMPTZ,
+    device_id               TEXT,
+    device_locked           BOOLEAN NOT NULL DEFAULT FALSE,
+    is_active               BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at              TIMESTAMPTZ NULL
 );
 
--- -----------------------------------------------------------------------------
--- sim_inventory: barcode-batched SIM stock, strictly per subscriber
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS sim_inventory (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    barcode        TEXT NOT NULL,
-    operator       TEXT NOT NULL CHECK (operator IN ('Zain', 'Asiacell', 'زين', 'آسياسيل')),
-    batch_name     TEXT NOT NULL DEFAULT '',
-    purchase_price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (purchase_price >= 0),
-    selling_price  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (selling_price >= 0),
-    reward         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (reward >= 0),
-    status         TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold')),
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    sold_at        TIMESTAMPTZ,
-    UNIQUE (user_id, barcode)
+CREATE INDEX IF NOT EXISTS idx_users_active ON users (id) WHERE deleted_at IS NULL AND is_active = TRUE;
+
+-- 2. debts (Phase 1)
+CREATE TABLE IF NOT EXISTS debts (
+    id                 BIGSERIAL PRIMARY KEY,
+    client_id          UUID NOT NULL,
+    user_id            BIGINT NOT NULL REFERENCES users(id),
+    customer_name      TEXT NOT NULL,
+    customer_phone     TEXT,
+    item_title         TEXT NOT NULL,
+    notes              TEXT,
+    total_amount       BIGINT NOT NULL CHECK (total_amount > 0),
+    paid_amount        BIGINT NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
+    installment_amount BIGINT NOT NULL DEFAULT 0 CHECK (installment_amount >= 0),
+    due_date           DATE,
+    status             TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'paid')),
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at         TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
 
--- -----------------------------------------------------------------------------
--- sim_sales: immutable sale ledger; profit = (selling_price + reward) - purchase_price
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS sim_sales (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    sim_id         BIGINT REFERENCES sim_inventory(id) ON DELETE SET NULL,
-    barcode        TEXT NOT NULL,
-    operator       TEXT NOT NULL,
-    purchase_price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (purchase_price >= 0),
-    selling_price  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (selling_price >= 0),
-    reward         NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (reward >= 0),
-    profit         NUMERIC(12,2) NOT NULL DEFAULT 0,
-    notes          TEXT NOT NULL DEFAULT '',
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+CREATE INDEX IF NOT EXISTS idx_debts_user_updated_active
+    ON debts (user_id, updated_at DESC)
+    WHERE deleted_at IS NULL;
 
--- -----------------------------------------------------------------------------
--- credit_sales: recharge card sales; profit generated by the database
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS credit_sales (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id       BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    operator      TEXT NOT NULL CHECK (operator IN ('Zain', 'Asiacell', 'زين', 'آسياسيل')),
-    category      TEXT NOT NULL DEFAULT '',
-    cost_price    NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
-    selling_price NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (selling_price >= 0),
-    profit        NUMERIC(12,2) GENERATED ALWAYS AS (selling_price - cost_price) STORED,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- -----------------------------------------------------------------------------
--- debt_contracts: customer debt book (دفتر الديون)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS debt_contracts (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    debtor_name  TEXT NOT NULL,
-    phone        TEXT NOT NULL DEFAULT '',
-    description  TEXT NOT NULL DEFAULT '',
-    total_amount NUMERIC(12,2) NOT NULL CHECK (total_amount > 0),
-    paid_amount  NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (paid_amount >= 0),
-    status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed')),
-    due_date     DATE,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CHECK (paid_amount <= total_amount)
-);
-
--- -----------------------------------------------------------------------------
--- debt_payments: immutable installment ledger with exact balance snapshots
--- -----------------------------------------------------------------------------
+-- 3. debt_payments (Phase 1)
 CREATE TABLE IF NOT EXISTS debt_payments (
-    id               BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id          BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    contract_id      BIGINT NOT NULL REFERENCES debt_contracts(id) ON DELETE CASCADE,
-    amount           NUMERIC(12,2) NOT NULL CHECK (amount > 0),
-    previous_balance NUMERIC(12,2) NOT NULL CHECK (previous_balance >= 0),
-    remaining_amount NUMERIC(12,2) NOT NULL CHECK (remaining_amount >= 0),
-    note             TEXT NOT NULL DEFAULT '',
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+    id         BIGSERIAL PRIMARY KEY,
+    client_id  UUID NOT NULL,
+    debt_id    BIGINT NOT NULL REFERENCES debts(id),
+    user_id    BIGINT NOT NULL REFERENCES users(id),
+    amount     BIGINT NOT NULL CHECK (amount > 0),
+    note       TEXT,
+    paid_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
 
--- -----------------------------------------------------------------------------
--- store_expenses: shop running costs
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS store_expenses (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    title      TEXT NOT NULL,
-    amount     NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
-    category   TEXT NOT NULL DEFAULT '',
-    notes      TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+CREATE INDEX IF NOT EXISTS idx_debt_payments_debt_paid_active
+    ON debt_payments (debt_id, paid_at DESC)
+    WHERE deleted_at IS NULL;
 
--- -----------------------------------------------------------------------------
--- support_tickets: subscriber -> admin support conversations
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS support_tickets (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    subject    TEXT NOT NULL,
-    message    TEXT NOT NULL,
-    status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'replied', 'closed')),
-    reply      TEXT,
-    replied_at TIMESTAMPTZ,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- -----------------------------------------------------------------------------
--- subscriber_backups: full JSON snapshots produced by the admin backup endpoint
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS subscriber_backups (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    snapshot   JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- -----------------------------------------------------------------------------
--- announcements: admin notices; user_id NULL = broadcast to every subscriber
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS announcements (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id    BIGINT REFERENCES users(id) ON DELETE CASCADE,
-    title      TEXT NOT NULL,
-    body       TEXT NOT NULL DEFAULT '',
-    created_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- -----------------------------------------------------------------------------
--- Indexes: user_id first (strict isolation lookups), FKs always indexed
--- -----------------------------------------------------------------------------
-CREATE INDEX IF NOT EXISTS idx_users_role ON users (role, is_approved);
-CREATE INDEX IF NOT EXISTS idx_sim_inventory_user_status ON sim_inventory (user_id, status, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_sim_sales_user_created ON sim_sales (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_sim_sales_sim_id ON sim_sales (sim_id);
-CREATE INDEX IF NOT EXISTS idx_credit_sales_user_created ON credit_sales (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_debt_contracts_user ON debt_contracts (user_id, status, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_debt_payments_contract ON debt_payments (contract_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_debt_payments_user ON debt_payments (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_store_expenses_user ON store_expenses (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_support_tickets_user ON support_tickets (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_support_tickets_status ON support_tickets (status, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_subscriber_backups_user ON subscriber_backups (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_announcements_user ON announcements (user_id, created_at DESC);
-
--- -----------------------------------------------------------------------------
--- Idempotent column extensions (v2): additive columns for full app fidelity.
--- ALTER TABLE ... ADD COLUMN IF NOT EXISTS keeps re-runs safe on every boot.
--- -----------------------------------------------------------------------------
-ALTER TABLE users ADD COLUMN IF NOT EXISTS store_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
-
-ALTER TABLE sim_inventory ADD COLUMN IF NOT EXISTS phone_number TEXT NOT NULL DEFAULT '';
-
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS sim_cost NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS added_credit_cost NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS activation_reward NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS monthly_commission NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS sold_by_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS client_request_id TEXT;
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
-
-ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS sold_by_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS client_request_id TEXT;
-ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
-
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS sale_type TEXT NOT NULL DEFAULT 'cash';
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS cost_price NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS monthly_installment_amount NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS installment_months_count INTEGER NOT NULL DEFAULT 0;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS start_date DATE;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS first_due_date DATE;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS last_whatsapp_reminder_at TIMESTAMPTZ;
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS is_deleted BOOLEAN NOT NULL DEFAULT FALSE;
-
-ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS store_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS contact_phone TEXT NOT NULL DEFAULT '';
-ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS priority TEXT NOT NULL DEFAULT 'normal';
-
-ALTER TABLE announcements ADD COLUMN IF NOT EXISTS image_url TEXT NOT NULL DEFAULT '';
-ALTER TABLE announcements ADD COLUMN IF NOT EXISTS target_audience TEXT NOT NULL DEFAULT 'all';
-ALTER TABLE announcements ADD COLUMN IF NOT EXISTS is_active BOOLEAN NOT NULL DEFAULT TRUE;
-ALTER TABLE announcements ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
-
--- Keep first_due_date column in sync with legacy schema
--- (Historical row sync is handled via versioned migrations)
-
--- Idempotency keys: one sale per client_request_id per account (partial unique
--- indexes ignore the NULL rows created before this migration).
-CREATE UNIQUE INDEX IF NOT EXISTS uq_sim_sales_client_request ON sim_sales (user_id, client_request_id) WHERE client_request_id IS NOT NULL;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_credit_sales_client_request ON credit_sales (user_id, client_request_id) WHERE client_request_id IS NOT NULL;
-
-CREATE INDEX IF NOT EXISTS idx_debt_contracts_due ON debt_contracts (user_id, first_due_date);
-CREATE INDEX IF NOT EXISTS idx_sim_sales_barcode ON sim_sales (user_id, barcode);
-
--- -----------------------------------------------------------------------------
--- system_meta: one-time migration markers (e.g. reset_v2_clean runs ONCE)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS system_meta (
-    key        TEXT PRIMARY KEY,
-    applied_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- -----------------------------------------------------------------------------
--- audit_logs: full real-time audit trail of every action & deletion
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS audit_logs (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id     BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    user_email  TEXT NOT NULL DEFAULT '',
-    user_name   TEXT NOT NULL DEFAULT '',
-    store_name  TEXT NOT NULL DEFAULT '',
-    action      TEXT NOT NULL,               -- CREATE_SALE, DELETE_SALE, DELETE_DEBT, PAY_DEBT, LOGIN, UPDATE_PROFILE, ...
-    entity      TEXT NOT NULL DEFAULT '',    -- sim_sale, credit_sale, debt_contract, user, ...
-    entity_id   TEXT NOT NULL DEFAULT '',
-    details     JSONB NOT NULL DEFAULT '{}'::jsonb,  -- item, iccid, amount, profit, customer_name, deleted_at, ...
-    ip_address  TEXT NOT NULL DEFAULT '',
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_user ON audit_logs (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_action ON audit_logs (action, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON audit_logs (created_at DESC);
-
--- -----------------------------------------------------------------------------
--- login_history: every login attempt with IP + Baghdad timestamp
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS login_history (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id    BIGINT REFERENCES users(id) ON DELETE CASCADE,
-    email      TEXT NOT NULL DEFAULT '',
-    success    BOOLEAN NOT NULL DEFAULT FALSE,
-    ip_address TEXT NOT NULL DEFAULT '',
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_login_history_user ON login_history (user_id, created_at DESC);
-
--- -----------------------------------------------------------------------------
--- wallet_ledger: subscriber wallet top-ups & payments (ZainCash etc.)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS wallet_ledger (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    amount         NUMERIC(12,2) NOT NULL CHECK (amount > 0),
-    kind           TEXT NOT NULL DEFAULT 'topup' CHECK (kind IN ('topup', 'payment', 'refund')),
-    provider       TEXT NOT NULL DEFAULT 'manual',          -- manual, zaincash, ...
-    provider_ref   TEXT,                                    -- transactionId / order id
-    status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'success', 'failed')),
-    note           TEXT NOT NULL DEFAULT '',
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    completed_at   TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS idx_wallet_ledger_user ON wallet_ledger (user_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_wallet_ledger_provider ON wallet_ledger (provider, provider_ref);
-
--- -----------------------------------------------------------------------------
--- subscriptions: VIP plan subscriptions paid via ZainCash
--- -----------------------------------------------------------------------------
+-- 4. subscriptions (Phase 2-4)
 CREATE TABLE IF NOT EXISTS subscriptions (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    plan         TEXT NOT NULL DEFAULT 'vip',
-    amount       NUMERIC(12,2) NOT NULL DEFAULT 0,
-    provider     TEXT NOT NULL DEFAULT 'zaincash',
+    id           BIGSERIAL PRIMARY KEY,
+    client_id    UUID NOT NULL,
+    user_id      BIGINT NOT NULL REFERENCES users(id),
+    plan_key     TEXT NOT NULL,
+    amount       BIGINT NOT NULL CHECK (amount >= 0),
+    provider     TEXT NOT NULL,
     provider_ref TEXT,
-    status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'active', 'expired', 'cancelled')),
+    status       TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('pending', 'active', 'expired', 'cancelled')),
     started_at   TIMESTAMPTZ,
     expires_at   TIMESTAMPTZ,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_subscriptions_user ON subscriptions (user_id, created_at DESC);
-
--- -----------------------------------------------------------------------------
--- card_categories + digital_cards: admin-managed digital card catalog
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS card_categories (
-    id         BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    title      TEXT NOT NULL,
-    sort_order INTEGER NOT NULL DEFAULT 0,
-    active     BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at   TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
 
-CREATE TABLE IF NOT EXISTS digital_cards (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    category_id  BIGINT REFERENCES card_categories(id) ON DELETE SET NULL,
-    title        TEXT NOT NULL,
-    category     TEXT NOT NULL DEFAULT '',
-    image_url    TEXT NOT NULL DEFAULT '',
-    buy_price    NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (buy_price >= 0),
-    sell_price   NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (sell_price >= 0),
-    active       BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_digital_cards_active ON digital_cards (active, category);
-CREATE INDEX IF NOT EXISTS idx_digital_cards_category ON digital_cards (category_id, active);
-CREATE INDEX IF NOT EXISTS idx_card_categories_active ON card_categories (active, sort_order);
-
--- -----------------------------------------------------------------------------
--- users v3 columns: avatar + address for admin-managed subscriber profiles
--- -----------------------------------------------------------------------------
-ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_url TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS address TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(12,2) NOT NULL DEFAULT 0 CHECK (wallet_balance >= 0);
-ALTER TABLE users ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_name TEXT NOT NULL DEFAULT 'free';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_ends_at TIMESTAMPTZ;
-
--- -----------------------------------------------------------------------------
--- zaincash_transactions: ledger of ZainCash UAT & production transactions
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS zaincash_transactions (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id        BIGINT REFERENCES users(id) ON DELETE CASCADE,
-    amount         NUMERIC(12,2) NOT NULL DEFAULT 0,
-    order_id       TEXT NOT NULL DEFAULT '',
-    transaction_id TEXT NOT NULL DEFAULT '',
-    msisdn         TEXT NOT NULL DEFAULT '',
-    purpose        TEXT NOT NULL DEFAULT 'WALLET_TOPUP',
-    plan_key       TEXT NOT NULL DEFAULT '',
-    status         TEXT NOT NULL DEFAULT 'PENDING',
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    completed_at   TIMESTAMPTZ
-);
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS amount_iqd BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'wallet_topup';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS order_type TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS plan_key TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS plan_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS duration_days INT NOT NULL DEFAULT 0;
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS msisdn TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS idx_zaincash_tx ON zaincash_transactions (transaction_id, order_id);
-
--- -----------------------------------------------------------------------------
--- vouchers_vault: encrypted / secured digital voucher PIN & serial storage
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS vouchers_vault (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id            BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    brand_id           TEXT NOT NULL DEFAULT '',
-    voucher_id         TEXT NOT NULL DEFAULT '',
-    pin                TEXT NOT NULL,
-    serial_number      TEXT NOT NULL DEFAULT '',
-    cost_price         BIGINT NOT NULL DEFAULT 0 CHECK (cost_price >= 0),
-    selling_price      BIGINT NOT NULL DEFAULT 0 CHECK (selling_price >= 0),
-    is_sold            BOOLEAN NOT NULL DEFAULT FALSE,
-    sold_to_user_id    BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    sold_to_store_name TEXT NOT NULL DEFAULT '',
-    sold_at            TIMESTAMPTZ,
-    sold_price         BIGINT,
-    reprint_count      INTEGER NOT NULL DEFAULT 0,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_vouchers_vault_lookup ON vouchers_vault (voucher_id, is_sold);
-CREATE INDEX IF NOT EXISTS idx_vouchers_vault_brand ON vouchers_vault (brand_id, is_sold);
-CREATE INDEX IF NOT EXISTS idx_vouchers_vault_serial ON vouchers_vault (serial_number);
-
--- -----------------------------------------------------------------------------
--- activation_codes: 1-click subscription activation keys
--- -----------------------------------------------------------------------------
+-- 5. activation_codes (Phase 2-4)
 CREATE TABLE IF NOT EXISTS activation_codes (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    id              BIGSERIAL PRIMARY KEY,
+    client_id       UUID NOT NULL UNIQUE,
     code            TEXT NOT NULL UNIQUE,
-    plan_name       TEXT NOT NULL,                      -- 'سوبر اقتصادي', 'بلص', 'أعمال'
-    duration_days   INTEGER NOT NULL DEFAULT 30,
-    price_iqd       NUMERIC(12,2) NOT NULL DEFAULT 0,
-    is_used         BOOLEAN NOT NULL DEFAULT FALSE,
-    used_by_user_id BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    used_at         TIMESTAMPTZ,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_activation_codes_lookup ON activation_codes (code, is_used);
-
--- -----------------------------------------------------------------------------
--- Idempotent runtime migrations for ZainCash, Wallets, and Subscriptions
--- -----------------------------------------------------------------------------
-ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_balance NUMERIC(12,2) NOT NULL DEFAULT 0;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'active';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS plan_name TEXT NOT NULL DEFAULT 'مشترك تجريبي';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS subscription_ends_at TIMESTAMPTZ;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS zaincash_wallet_phone TEXT DEFAULT '';
-
-ALTER TABLE wallet_ledger DROP CONSTRAINT IF EXISTS wallet_ledger_kind_check;
-ALTER TABLE wallet_ledger ADD CONSTRAINT wallet_ledger_kind_check CHECK (kind IN ('topup', 'payment', 'refund', 'subscription', 'admin_credit', 'admin_debit'));
-CREATE INDEX IF NOT EXISTS idx_wallet_ledger_provider_ref ON wallet_ledger (provider_ref);
-
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS amount_iqd BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS purpose TEXT NOT NULL DEFAULT 'wallet_topup';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS order_type TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS plan_key TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS plan_name TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS duration_days INT NOT NULL DEFAULT 0;
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS msisdn TEXT NOT NULL DEFAULT '';
-ALTER TABLE zaincash_transactions ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS idx_zaincash_tx ON zaincash_transactions (transaction_id, order_id);
-
--- -----------------------------------------------------------------------------
--- subscription_plans: dynamic pricing, duration, and discounts for mobile & console
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS subscription_plans (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    plan_key           TEXT NOT NULL UNIQUE,
-    title              TEXT NOT NULL,
-    original_price_iqd NUMERIC(12,2) NOT NULL DEFAULT 0,
-    price_iqd          NUMERIC(12,2) NOT NULL DEFAULT 0,
-    discount_percent   INTEGER NOT NULL DEFAULT 0,
-    duration_days      INTEGER NOT NULL DEFAULT 30,
-    badge_text         TEXT NOT NULL DEFAULT '',
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+    plan_key        TEXT NOT NULL,
+    duration_days   INT NOT NULL CHECK (duration_days > 0),
+    price_amount    BIGINT NOT NULL DEFAULT 0 CHECK (price_amount >= 0),
+    redeemed_by_id  BIGINT REFERENCES users(id),
+    redeemed_at     TIMESTAMPTZ,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at      TIMESTAMPTZ NULL
 );
 
-INSERT INTO subscription_plans (plan_key, title, original_price_iqd, price_iqd, discount_percent, duration_days, badge_text)
-VALUES 
-  ('super_economy', 'سوبر اقتصادي', 15000, 15000, 0, 30, 'الأوفر'),
-  ('plus', 'بلص', 55000, 55000, 0, 180, 'الأكثر شعبية'),
-  ('business', 'أعمال', 125000, 125000, 0, 365, 'أفضل قيمة')
-ON CONFLICT (plan_key) DO NOTHING;
-
--- =============================================================================
--- PHASE 1: FINTECH CORE - Double-Entry Ledger, Fraud, Reconcile, Closes
--- =============================================================================
-
--- Additive columns to users for B2B overdraft and risk management
-ALTER TABLE users ADD COLUMN IF NOT EXISTS credit_limit BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS wallet_status TEXT NOT NULL DEFAULT 'active';
-
-DO $$
-BEGIN
-    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_wallet_status_check;
-    ALTER TABLE users ADD CONSTRAINT users_wallet_status_check CHECK (wallet_status IN ('active', 'frozen', 'restricted'));
-EXCEPTION
-    WHEN OTHERS THEN NULL;
-END $$;
-
-DO $$
-BEGIN
-    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_role_check;
-    ALTER TABLE users ADD CONSTRAINT users_role_check CHECK (role IN ('subscriber', 'admin', 'system'));
-EXCEPTION
-    WHEN OTHERS THEN NULL;
-END $$;
-
-DO $$
-BEGIN
-    ALTER TABLE users DROP CONSTRAINT IF EXISTS users_wallet_balance_check;
-    ALTER TABLE users ADD CONSTRAINT users_wallet_balance_check CHECK (role = 'system' OR wallet_balance >= -credit_limit);
-EXCEPTION
-    WHEN OTHERS THEN NULL;
-END $$;
-
--- System accounts for balanced double-entry accounting
-INSERT INTO users (email, password_hash, full_name, role, is_approved)
-VALUES
-  ('settlement@venus.internal', 'SYSTEM_ACCOUNT_LOCKED', 'حساب التسوية المركزية - زين كاش', 'system', true),
-  ('revenue@venus.internal', 'SYSTEM_ACCOUNT_LOCKED', 'حساب إيرادات الاشتراكات والرسوم', 'system', true),
-  ('vouchers@venus.internal', 'SYSTEM_ACCOUNT_LOCKED', 'حساب مخزون البطاقات الرقمية', 'system', true),
-  ('adjustments@venus.internal', 'SYSTEM_ACCOUNT_LOCKED', 'حساب التسويات الإدارية', 'system', true)
-ON CONFLICT (email) DO NOTHING;
-
--- -----------------------------------------------------------------------------
--- ledger_entries: immutable double-entry ledger with SHA-256 hash chaining
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS ledger_entries (
-    id              BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tx_id           UUID NOT NULL,
-    account_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
-    debit           BIGINT NOT NULL DEFAULT 0 CHECK (debit >= 0),
-    credit          BIGINT NOT NULL DEFAULT 0 CHECK (credit >= 0),
-    balance_after   BIGINT NOT NULL,
-    currency        TEXT NOT NULL DEFAULT 'IQD',
-    ref_type        TEXT NOT NULL,
-    ref_id          TEXT NOT NULL,
-    idempotency_key TEXT,
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    prev_hash       TEXT NOT NULL,
-    hash            TEXT NOT NULL,
-    CONSTRAINT chk_ledger_entry_amount CHECK ((debit > 0 AND credit = 0) OR (credit > 0 AND debit = 0))
-);
-CREATE INDEX IF NOT EXISTS idx_ledger_account_created ON ledger_entries (account_id, created_at DESC, id DESC);
-CREATE INDEX IF NOT EXISTS idx_ledger_tx_id ON ledger_entries (tx_id);
-CREATE INDEX IF NOT EXISTS idx_ledger_ref ON ledger_entries (ref_type, ref_id);
-CREATE INDEX IF NOT EXISTS idx_ledger_idempotency ON ledger_entries (idempotency_key) WHERE idempotency_key IS NOT NULL;
--- DB-enforced reversal idempotency: guarantees reversals and refunds are recorded at most once per account/tx
-CREATE UNIQUE INDEX IF NOT EXISTS idx_ledger_entries_unique_reversal ON ledger_entries (ref_type, ref_id, account_id) WHERE ref_type IN ('reversal', 'refund', 'agent_commission_reversal');
-
--- DB-level immutability trigger for ledger_entries
-CREATE OR REPLACE FUNCTION prevent_ledger_modification()
-RETURNS TRIGGER AS $$
-BEGIN
-    RAISE EXCEPTION 'Ledger entries are strictly immutable: UPDATE and DELETE are prohibited by the financial protocol';
-END;
-$$ LANGUAGE plpgsql;
-
-DO $$
-BEGIN
-    IF NOT EXISTS (
-        SELECT 1 FROM pg_trigger WHERE tgname = 'trg_prevent_ledger_update'
-    ) THEN
-        CREATE TRIGGER trg_prevent_ledger_update
-        BEFORE UPDATE OR DELETE ON ledger_entries
-        FOR EACH ROW EXECUTE FUNCTION prevent_ledger_modification();
-    END IF;
-
-    -- In addition to the trigger, revoke UPDATE and DELETE permissions from PUBLIC
-    REVOKE UPDATE, DELETE ON ledger_entries FROM PUBLIC;
-EXCEPTION
-    WHEN OTHERS THEN NULL;
-END $$;
-
--- -----------------------------------------------------------------------------
--- integrity_alerts: tamper detection and cryptographic chain verification
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS integrity_alerts (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    alert_type     TEXT NOT NULL,
-    account_id     BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    tx_id          UUID,
-    entry_id       BIGINT,
-    expected_value TEXT NOT NULL DEFAULT '',
-    actual_value   TEXT NOT NULL DEFAULT '',
-    details        JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status         TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'investigating', 'resolved', 'dismissed')),
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
-    resolved_at    TIMESTAMPTZ,
-    resolved_by    BIGINT REFERENCES users(id) ON DELETE SET NULL
-);
-CREATE INDEX IF NOT EXISTS idx_integrity_alerts_status ON integrity_alerts (status, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_integrity_alerts_account ON integrity_alerts (account_id, created_at DESC);
-
--- -----------------------------------------------------------------------------
--- fraud_rules & fraud_events: risk mitigation & real-time wallet protection
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS fraud_rules (
-    id                  BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    rule_code           TEXT NOT NULL UNIQUE,
-    name_ar             TEXT NOT NULL,
-    description         TEXT NOT NULL DEFAULT '',
-    condition_type      TEXT NOT NULL,
-    threshold_value     BIGINT NOT NULL DEFAULT 0,
-    time_window_seconds INTEGER NOT NULL DEFAULT 60,
-    action              TEXT NOT NULL DEFAULT 'alert' CHECK (action IN ('alert', 'freeze_wallet', 'require_otp')),
-    is_active           BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+-- 6. wallet_transactions (Phase 2-4)
+CREATE TABLE IF NOT EXISTS wallet_transactions (
+    id             BIGSERIAL PRIMARY KEY,
+    client_id      UUID NOT NULL,
+    user_id        BIGINT NOT NULL REFERENCES users(id),
+    tx_type        TEXT NOT NULL CHECK (tx_type IN ('credit', 'debit', 'topup', 'purchase', 'refund', 'adjustment')),
+    amount         BIGINT NOT NULL CHECK (amount > 0),
+    balance_before BIGINT NOT NULL,
+    balance_after  BIGINT NOT NULL,
+    ref_type       TEXT,
+    ref_id         TEXT,
+    note           TEXT,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at     TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
 
-CREATE TABLE IF NOT EXISTS fraud_events (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    rule_code    TEXT NOT NULL,
-    severity     TEXT NOT NULL DEFAULT 'high' CHECK (severity IN ('low', 'medium', 'high', 'critical')),
-    action_taken TEXT NOT NULL DEFAULT 'alert',
-    details      JSONB NOT NULL DEFAULT '{}'::jsonb,
-    status       TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'reviewed', 'dismissed')),
-    triggered_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    reviewed_at  TIMESTAMPTZ,
-    reviewed_by  BIGINT REFERENCES users(id) ON DELETE SET NULL
-);
-CREATE INDEX IF NOT EXISTS idx_fraud_events_user ON fraud_events (user_id, triggered_at DESC);
-CREATE INDEX IF NOT EXISTS idx_fraud_events_status ON fraud_events (status, triggered_at DESC);
-
-INSERT INTO fraud_rules (rule_code, name_ar, description, condition_type, threshold_value, time_window_seconds, action, is_active)
-VALUES
-  ('VELOCITY_TOPUP', 'سرعة الشحن المفرطة', 'أكثر من 5 عمليات شحن خلال 60 ثانية', 'velocity', 5, 60, 'freeze_wallet', TRUE),
-  ('LARGE_DEBIT', 'عملية شراء منفردة ضخمة', 'خصم منفرد يتجاوز 1,500,000 دينار', 'max_single_amount', 1500000, 0, 'alert', TRUE),
-  ('HIGH_VELOCITY_VOUCHER', 'سحب متكرر للبطاقات', 'سحب أكثر من 10 بطاقات خلال 120 ثانية', 'velocity', 10, 120, 'alert', TRUE),
-  ('DAILY_VOLUME_SPIKE', 'تجاوز حجم التداول اليومي', 'تجاوز حجم العمليات اليومية 5,000,000 دينار', 'daily_volume', 5000000, 86400, 'alert', TRUE)
-ON CONFLICT (rule_code) DO NOTHING;
-
--- -----------------------------------------------------------------------------
--- reconciliation_reports: automated daily reconciliation of all accounts
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS reconciliation_reports (
-    id                       BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    report_date              DATE NOT NULL,
-    total_system_balance     BIGINT NOT NULL DEFAULT 0,
-    total_gateway_volume     BIGINT NOT NULL DEFAULT 0,
-    total_ledger_credits     BIGINT NOT NULL DEFAULT 0,
-    total_ledger_debits      BIGINT NOT NULL DEFAULT 0,
-    expected_closing_balance BIGINT NOT NULL DEFAULT 0,
-    actual_closing_balance   BIGINT NOT NULL DEFAULT 0,
-    discrepancy              BIGINT NOT NULL DEFAULT 0,
-    status                   TEXT NOT NULL DEFAULT 'matched' CHECK (status IN ('matched', 'discrepancy', 'investigating')),
-    details                  JSONB NOT NULL DEFAULT '{}'::jsonb,
-    generated_by             TEXT NOT NULL DEFAULT 'system_cron',
-    created_at               TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_reconciliation_date ON reconciliation_reports (report_date DESC);
-
--- -----------------------------------------------------------------------------
--- financial_closes: sealed daily & monthly periods with SHA-256 seal
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS financial_closes (
-    id                     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    period_type            TEXT NOT NULL CHECK (period_type IN ('daily', 'monthly')),
-    period_date            DATE NOT NULL,
-    total_inflow           BIGINT NOT NULL DEFAULT 0,
-    total_outflow          BIGINT NOT NULL DEFAULT 0,
-    net_revenue            BIGINT NOT NULL DEFAULT 0,
-    total_wallet_liability BIGINT NOT NULL DEFAULT 0,
-    transaction_count      BIGINT NOT NULL DEFAULT 0,
-    closing_hash           TEXT NOT NULL,
-    status                 TEXT NOT NULL DEFAULT 'sealed' CHECK (status IN ('sealed', 'unsealed')),
-    closed_by              BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    closed_at              TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(period_type, period_date)
-);
-CREATE INDEX IF NOT EXISTS idx_financial_closes_period ON financial_closes (period_type, period_date DESC);
-
--- -----------------------------------------------------------------------------
--- idempotency_keys: duplicate request prevention with response caching
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS idempotency_keys (
-    key             TEXT PRIMARY KEY,
-    user_id         BIGINT REFERENCES users(id) ON DELETE CASCADE,
-    request_path    TEXT NOT NULL DEFAULT '',
-    request_hash    TEXT NOT NULL DEFAULT '',
-    response_status INTEGER NOT NULL DEFAULT 0,
-    response_body   TEXT NOT NULL DEFAULT '',
-    status          TEXT NOT NULL DEFAULT 'in_flight' CHECK (status IN ('in_flight', 'completed', 'failed')),
-    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    completed_at    TIMESTAMPTZ
-);
-CREATE INDEX IF NOT EXISTS idx_idempotency_keys_user ON idempotency_keys (user_id, created_at DESC);
-
--- =============================================================================
--- PHASE 2: VAULT ENCRYPTION, MULTI-TIER PRICING, AGENT COMMISSIONS & RADAR
--- =============================================================================
-
--- 2.1 Encrypted Code Vault & Permanent Duplicate Guard
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS pin_encrypted TEXT NOT NULL DEFAULT '';
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS nonce TEXT NOT NULL DEFAULT '';
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS key_version INT NOT NULL DEFAULT 1;
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS pin_hmac TEXT NOT NULL DEFAULT '';
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'available';
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS sold_to_user_id BIGINT;
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS sold_price BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS net_profit BIGINT NOT NULL DEFAULT 0;
-ALTER TABLE vouchers_vault ADD COLUMN IF NOT EXISTS net_profit_recorded_at TIMESTAMPTZ;
-
--- Drop NOT NULL on legacy plaintext pin column to enforce zero plaintext storage
-ALTER TABLE vouchers_vault ALTER COLUMN pin DROP NOT NULL;
-ALTER TABLE vouchers_vault ALTER COLUMN pin SET DEFAULT '';
-
--- Total unique index for duplicate prevention
-DROP INDEX IF EXISTS idx_vouchers_vault_pin_hmac;
-CREATE UNIQUE INDEX IF NOT EXISTS idx_vouchers_vault_pin_hmac_total ON vouchers_vault (pin_hmac);
-
--- System settings table for cryptographic canaries and configuration
-CREATE TABLE IF NOT EXISTS system_settings (
-    key         TEXT PRIMARY KEY,
-    value       TEXT NOT NULL,
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Legacy migration duplicates log (ensures old duplicates are audited, never dropped silently)
-CREATE TABLE IF NOT EXISTS legacy_migration_duplicates (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    legacy_voucher_id  BIGINT NOT NULL,
-    serial_number      TEXT NOT NULL,
-    pin_hmac           TEXT NOT NULL,
-    reason             TEXT NOT NULL,
-    pin_encrypted      TEXT NOT NULL DEFAULT '',
-    nonce              TEXT NOT NULL DEFAULT '',
-    detected_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-ALTER TABLE legacy_migration_duplicates ADD COLUMN IF NOT EXISTS pin_encrypted TEXT NOT NULL DEFAULT '';
-ALTER TABLE legacy_migration_duplicates ADD COLUMN IF NOT EXISTS nonce TEXT NOT NULL DEFAULT '';
-
--- 2.2 Multi-Tier Pricing & Custom Subscriber Overrides
-CREATE TABLE IF NOT EXISTS price_tiers (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    code        TEXT NOT NULL UNIQUE,
-    name_ar     TEXT NOT NULL,
-    description TEXT NOT NULL DEFAULT '',
-    is_default  BOOLEAN NOT NULL DEFAULT FALSE,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- Seed baseline pricing tiers
-INSERT INTO price_tiers (code, name_ar, description, is_default)
-VALUES 
-    ('regular_pos', 'نقطة بيع اعتيادية', 'التسعير القياسي لعموم نقاط البيع والمتاجر', TRUE),
-    ('wholesale', 'وكيل جملة', 'تسعير مخصص لموزعي الجملة والكميات الكبيرة', FALSE),
-    ('main_vip', 'كبار الوكلاء VIP', 'أفضل أسعار تفضيلية للموزعين الرئيسيين المعتمدين', FALSE)
-ON CONFLICT (code) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS tier_prices (
-    id          BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    tier_id     BIGINT NOT NULL REFERENCES price_tiers(id) ON DELETE CASCADE,
-    product_id  TEXT NOT NULL,
-    price       BIGINT NOT NULL CHECK (price >= 0),
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(tier_id, product_id)
-);
-CREATE INDEX IF NOT EXISTS idx_tier_prices_lookup ON tier_prices (tier_id, product_id);
-
-CREATE TABLE IF NOT EXISTS subscriber_price_overrides (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    product_id   TEXT NOT NULL,
-    custom_price BIGINT NOT NULL CHECK (custom_price >= 0),
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE(user_id, product_id)
-);
-CREATE INDEX IF NOT EXISTS idx_sub_price_overrides ON subscriber_price_overrides (user_id, product_id);
-
--- 2.3 Agent Hierarchy Mapping
-ALTER TABLE users ADD COLUMN IF NOT EXISTS parent_agent_id BIGINT REFERENCES users(id) ON DELETE SET NULL;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS price_tier_id BIGINT REFERENCES price_tiers(id) ON DELETE SET NULL;
-CREATE INDEX IF NOT EXISTS idx_users_parent_agent ON users (parent_agent_id);
-
--- 2.4 Inventory Radar & Thresholds
-CREATE TABLE IF NOT EXISTS category_thresholds (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    category_id   TEXT NOT NULL UNIQUE,
-    min_threshold INT NOT NULL DEFAULT 5 CHECK (min_threshold >= 0),
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at    TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-
--- =============================================================================
--- PHASES 3 - 8: ENTERPRISE PLATFORM EXTENSIONS
--- =============================================================================
-
--- 3. Subscribers extensions
-ALTER TABLE users ADD COLUMN IF NOT EXISTS device_id TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS device_model TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS app_version TEXT NOT NULL DEFAULT '';
-ALTER TABLE users ADD COLUMN IF NOT EXISTS token_version INT NOT NULL DEFAULT 1;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS is_device_locked BOOLEAN NOT NULL DEFAULT FALSE;
-ALTER TABLE users ADD COLUMN IF NOT EXISTS last_heartbeat TIMESTAMPTZ;
-CREATE INDEX IF NOT EXISTS idx_users_device_lookup ON users (device_id) WHERE device_id <> '';
-
-CREATE TABLE IF NOT EXISTS bulk_actions_log (
-    id                BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    batch_id          UUID NOT NULL,
-    action_type       TEXT NOT NULL,
-    filters           JSONB NOT NULL DEFAULT '{}'::jsonb,
-    subscribers_count INT NOT NULL DEFAULT 0,
-    status            TEXT NOT NULL DEFAULT 'completed',
-    details           JSONB NOT NULL DEFAULT '{}'::jsonb,
-    executed_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_bulk_actions_batch ON bulk_actions_log (batch_id);
-
--- 4. Remote App Config & Feature Flags
-CREATE TABLE IF NOT EXISTS app_config (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    config_key   TEXT NOT NULL UNIQUE,
-    config_value JSONB NOT NULL DEFAULT '{}'::jsonb,
-    version      INT NOT NULL DEFAULT 1,
-    updated_by   BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_app_config_key ON app_config (config_key);
-
-INSERT INTO app_config (config_key, config_value, version)
-VALUES
-    ('maintenance_mode', '{"enabled": false, "message": "النظام يخضع للصيانة المجدولة، يرجى المحاولة لاحقاً", "whitelisted_uids": [1]}'::jsonb, 1),
-    ('force_update', '{"min_version": "1.0.0", "latest_version": "1.2.0", "is_forced": false, "update_url": "https://urukiq.com/download"}'::jsonb, 1),
-    ('feature_flags', '{"zaincash_gateway": true, "voucher_vault": true, "free_trial": true, "debt_management": true, "pos_credit_sales": true}'::jsonb, 1),
-    ('announcement_ticker', '{"enabled": true, "ticker_text": "أهلاً بكم في منظومة VENUS السحابية المتكاملة", "link_url": ""}'::jsonb, 1),
-    ('theme_studio', '{"primary_color": "#0058BC", "accent_color": "#3B82F6", "event_theme": "default", "contact_phone": "+9647700000000", "whatsapp_number": "+9647700000000"}'::jsonb, 1),
-    ('support_templates', '{"activation_msg": "مرحباً بكم في شبكة فينوس! تم تفعيل اشتراككم بنجاح.", "reminder_msg": "عزيزي المشترك، يرجى العلم أن اشتراككم يوشك على الانتهاء."}'::jsonb, 1)
-ON CONFLICT (config_key) DO NOTHING;
-
-CREATE TABLE IF NOT EXISTS app_banners (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    title         TEXT NOT NULL DEFAULT '',
-    image_url     TEXT NOT NULL,
-    target_url    TEXT NOT NULL DEFAULT '',
-    display_order INT NOT NULL DEFAULT 0,
+-- 7. digital_cards (Phase 2-4)
+CREATE TABLE IF NOT EXISTS digital_cards (
+    id            BIGSERIAL PRIMARY KEY,
+    client_id     UUID NOT NULL UNIQUE,
+    provider_key  TEXT NOT NULL,
+    category      TEXT NOT NULL,
+    title         TEXT NOT NULL,
+    cost_amount   BIGINT NOT NULL CHECK (cost_amount >= 0),
+    sell_amount   BIGINT NOT NULL CHECK (sell_amount >= 0),
+    image_url     TEXT,
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
-    starts_at     TIMESTAMPTZ,
-    ends_at       TIMESTAMPTZ,
-    created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at    TIMESTAMPTZ NULL
 );
 
--- 5. WAF & IP Ban List
-CREATE TABLE IF NOT EXISTS ip_rules (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    ip_address     TEXT NOT NULL UNIQUE,
-    rule_type      TEXT NOT NULL CHECK (rule_type IN ('whitelist', 'blacklist', 'auto_ban')),
-    reason         TEXT NOT NULL DEFAULT '',
-    ban_expires_at TIMESTAMPTZ,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+-- 8. vouchers (Phase 2-4)
+CREATE TABLE IF NOT EXISTS vouchers (
+    id             BIGSERIAL PRIMARY KEY,
+    client_id      UUID NOT NULL UNIQUE,
+    card_id        BIGINT NOT NULL REFERENCES digital_cards(id),
+    serial_number  TEXT NOT NULL,
+    pin_encrypted  TEXT NOT NULL,
+    cost_amount    BIGINT NOT NULL CHECK (cost_amount >= 0),
+    sell_amount    BIGINT NOT NULL CHECK (sell_amount >= 0),
+    status         TEXT NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'sold', 'void')),
+    sold_to_id     BIGINT REFERENCES users(id),
+    sold_at        TIMESTAMPTZ,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at     TIMESTAMPTZ NULL
 );
-CREATE INDEX IF NOT EXISTS idx_ip_rules_lookup ON ip_rules (ip_address, rule_type);
 
-CREATE TABLE IF NOT EXISTS api_keys (
-    id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    key_name     TEXT NOT NULL,
-    key_prefix   TEXT NOT NULL,
-    key_hash     TEXT NOT NULL UNIQUE,
-    role         TEXT NOT NULL DEFAULT 'agent',
-    scopes       TEXT[] NOT NULL DEFAULT '{}',
-    is_active    BOOLEAN NOT NULL DEFAULT TRUE,
-    expires_at   TIMESTAMPTZ,
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_used_at TIMESTAMPTZ
+-- 9. sim_inventory (Phase 2-4)
+CREATE TABLE IF NOT EXISTS sim_inventory (
+    id            BIGSERIAL PRIMARY KEY,
+    client_id     UUID NOT NULL,
+    user_id       BIGINT NOT NULL REFERENCES users(id),
+    operator      TEXT NOT NULL,
+    iccid         TEXT NOT NULL,
+    phone_number  TEXT,
+    batch_name    TEXT,
+    cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
+    sell_amount   BIGINT NOT NULL DEFAULT 0 CHECK (sell_amount >= 0),
+    reward_amount BIGINT NOT NULL DEFAULT 0 CHECK (reward_amount >= 0),
+    status        TEXT NOT NULL DEFAULT 'in_stock' CHECK (status IN ('in_stock', 'sold', 'void')),
+    sold_at       TIMESTAMPTZ,
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at    TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id),
+    UNIQUE (user_id, iccid)
 );
-CREATE INDEX IF NOT EXISTS idx_api_keys_hash ON api_keys (key_hash);
 
--- 6. Enterprise Stage 1: Financial Security (guard, idem, limits)
-CREATE TABLE IF NOT EXISTS guard_settings (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    item_id            TEXT NOT NULL DEFAULT '',
-    min_margin_iqd     BIGINT NOT NULL DEFAULT 0 CHECK (min_margin_iqd >= 0),
-    min_margin_percent INT NOT NULL DEFAULT 0 CHECK (min_margin_percent >= 0 AND min_margin_percent <= 100),
-    is_active          BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (merchant_id, item_id)
+-- 10. sim_sales (Phase 2-4)
+CREATE TABLE IF NOT EXISTS sim_sales (
+    id            BIGSERIAL PRIMARY KEY,
+    client_id     UUID NOT NULL,
+    user_id       BIGINT NOT NULL REFERENCES users(id),
+    sim_id        BIGINT REFERENCES sim_inventory(id),
+    operator      TEXT NOT NULL,
+    iccid         TEXT NOT NULL,
+    cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
+    sell_amount   BIGINT NOT NULL CHECK (sell_amount >= 0),
+    reward_amount BIGINT NOT NULL DEFAULT 0 CHECK (reward_amount >= 0),
+    profit_amount BIGINT NOT NULL DEFAULT 0,
+    note          TEXT,
+    sold_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at    TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
-CREATE INDEX IF NOT EXISTS idx_guard_settings_merchant ON guard_settings (merchant_id, item_id);
 
-CREATE TABLE IF NOT EXISTS idem_keys (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    key                TEXT NOT NULL,
-    merchant_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    resource           TEXT NOT NULL DEFAULT '',
-    status             TEXT NOT NULL CHECK (status IN ('pending', 'completed', 'failed')),
-    status_code        INT NOT NULL DEFAULT 200,
-    response           JSONB NOT NULL DEFAULT '{}'::jsonb,
-    expires_at         TIMESTAMPTZ NOT NULL,
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    UNIQUE (merchant_id, key)
+-- 11. credit_sales (Phase 2-4)
+CREATE TABLE IF NOT EXISTS credit_sales (
+    id            BIGSERIAL PRIMARY KEY,
+    client_id     UUID NOT NULL,
+    user_id       BIGINT NOT NULL REFERENCES users(id),
+    operator      TEXT NOT NULL,
+    category      TEXT NOT NULL,
+    cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
+    sell_amount   BIGINT NOT NULL CHECK (sell_amount >= 0),
+    profit_amount BIGINT NOT NULL DEFAULT 0,
+    note          TEXT,
+    sold_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at    TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
-CREATE INDEX IF NOT EXISTS idx_idem_keys_lookup ON idem_keys (merchant_id, key, status);
-CREATE INDEX IF NOT EXISTS idx_idem_keys_expires ON idem_keys (expires_at);
 
-CREATE TABLE IF NOT EXISTS limits_blocks (
-    id                 BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id        BIGINT NOT NULL DEFAULT 0,
-    ip                 TEXT NOT NULL DEFAULT '',
-    identifier         TEXT NOT NULL DEFAULT '',
-    action_type        TEXT NOT NULL DEFAULT 'activation',
-    failed_attempts    INT NOT NULL DEFAULT 1,
-    blocked_until      TIMESTAMPTZ NOT NULL,
-    reason             TEXT NOT NULL DEFAULT '',
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+-- 12. expenses (Phase 2-4)
+CREATE TABLE IF NOT EXISTS expenses (
+    id         BIGSERIAL PRIMARY KEY,
+    client_id  UUID NOT NULL,
+    user_id    BIGINT NOT NULL REFERENCES users(id),
+    title      TEXT NOT NULL,
+    category   TEXT,
+    amount     BIGINT NOT NULL CHECK (amount >= 0),
+    note       TEXT,
+    spent_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
-CREATE INDEX IF NOT EXISTS idx_limits_blocks_active ON limits_blocks (ip, merchant_id, blocked_until);
 
--- -----------------------------------------------------------------------------
--- Stage 2: Reliability (refund, delta sync)
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS sync_tombstones (
-    id            BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id   BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    table_name    TEXT NOT NULL,
-    record_id     TEXT NOT NULL,
-    deleted_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+-- 13. tickets (Phase 2-4)
+CREATE TABLE IF NOT EXISTS tickets (
+    id         BIGSERIAL PRIMARY KEY,
+    client_id  UUID NOT NULL,
+    user_id    BIGINT NOT NULL REFERENCES users(id),
+    subject    TEXT NOT NULL,
+    message    TEXT NOT NULL,
+    status     TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'answered', 'closed')),
+    reply      TEXT,
+    replied_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
 );
-CREATE INDEX IF NOT EXISTS idx_sync_tombstones_cursor ON sync_tombstones (merchant_id, deleted_at);
 
-ALTER TABLE sim_inventory ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
-CREATE INDEX IF NOT EXISTS idx_sim_inventory_sync ON sim_inventory (user_id, updated_at);
-
-ALTER TABLE sim_sales ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
-CREATE INDEX IF NOT EXISTS idx_sim_sales_sync ON sim_sales (user_id, updated_at);
-
-ALTER TABLE debt_contracts ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
-CREATE INDEX IF NOT EXISTS idx_debt_contracts_sync ON debt_contracts (user_id, updated_at);
-
-ALTER TABLE store_expenses ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT now();
-CREATE INDEX IF NOT EXISTS idx_store_expenses_sync ON store_expenses (user_id, updated_at);
-
--- -----------------------------------------------------------------------------
--- Stage 4: Cashier Till Shifts
--- -----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS tills_shifts (
-    id             BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    merchant_id    BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    cashier_id     BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    device_id      TEXT NOT NULL DEFAULT '',
-    opened_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
-    closed_at      TIMESTAMPTZ,
-    starting_cash  BIGINT NOT NULL DEFAULT 0,
-    expected_cash  BIGINT NOT NULL DEFAULT 0,
-    actual_cash    BIGINT NOT NULL DEFAULT 0,
-    discrepancy    BIGINT NOT NULL DEFAULT 0,
-    status         TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'closed')),
-    note           TEXT NOT NULL DEFAULT ''
+-- 14. announcements (Phase 2-4)
+CREATE TABLE IF NOT EXISTS announcements (
+    id              BIGSERIAL PRIMARY KEY,
+    client_id       UUID NOT NULL UNIQUE,
+    user_id         BIGINT REFERENCES users(id),
+    title           TEXT NOT NULL,
+    body            TEXT NOT NULL,
+    image_url       TEXT,
+    target_audience TEXT NOT NULL DEFAULT 'all',
+    is_active       BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at      TIMESTAMPTZ NULL
 );
-CREATE INDEX IF NOT EXISTS idx_tills_shifts_active ON tills_shifts (merchant_id, cashier_id, status);
-
-
-
-
-
-
-
-
-
-

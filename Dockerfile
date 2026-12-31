@@ -1,7 +1,9 @@
 # ---- Build stage ----
 FROM golang:alpine AS builder
-RUN apk add --no-cache tzdata ca-certificates git
+RUN apk add --no-cache tzdata ca-certificates
 WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/venus_server ./cmd/server
 
@@ -13,8 +15,6 @@ RUN apk add --no-cache tzdata ca-certificates \
 ENV TZ=Asia/Baghdad
 WORKDIR /app
 COPY --from=builder /out/venus_server /app/venus_server
-COPY public /app/public
-COPY downloads /app/downloads
 EXPOSE 8080
 ENV PORT=8080
 ENTRYPOINT ["/app/venus_server"]
