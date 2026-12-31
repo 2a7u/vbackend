@@ -17,6 +17,7 @@ import (
 	"venus_backend/internal/config"
 	"venus_backend/internal/db"
 	"venus_backend/internal/server"
+	"venus_backend/internal/vault"
 )
 
 func startPhase2PG(t *testing.T) (*pgxpool.Pool, func()) {
@@ -69,10 +70,11 @@ func TestPhase2SimsExpensesLifecycle(t *testing.T) {
 	defer cleanup()
 
 	app := server.New(pool, config.Config{
-		Port:        "8080",
-		JWTSecret:   "v2-clean-phase2-integration-secret!",
-		JWTTTL:      24 * time.Hour,
-		CORSOrigins: "*",
+		Port:                 "8080",
+		JWTSecret:            "v2-clean-phase2-integration-secret!",
+		JWTTTL:               24 * time.Hour,
+		CORSOrigins:          "*",
+		VoucherEncryptionKey: vault.GenerateTestKeyHex(),
 	})
 
 	// Register User A & User B

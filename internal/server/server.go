@@ -11,11 +11,16 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"venus_backend/internal/auth"
+	"venus_backend/internal/cards"
 	"venus_backend/internal/config"
 	"venus_backend/internal/debts"
 	"venus_backend/internal/expenses"
 	"venus_backend/internal/middleware"
 	"venus_backend/internal/sims"
+	"venus_backend/internal/subscriptions"
+	"venus_backend/internal/vault"
+	"venus_backend/internal/wallet"
+	"venus_backend/internal/zaincash"
 )
 
 // New constructs the clean VENUS POS v2-clean Fiber application.
@@ -52,6 +57,11 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 		return middleware.OK(c, fiber.Map{"status": "ok"})
 	})
 
+	vaultCipher, err := vault.New(cfg.VoucherEncryptionKey)
+	if err != nil {
+		panic("invalid VOUCHER_ENCRYPTION_KEY: " + err.Error())
+	}
+
 	authH := &auth.Handler{
 		Pool:      pool,
 		JWTSecret: cfg.JWTSecret,
@@ -60,10 +70,30 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	debtsH := &debts.Handler{Pool: pool}
 	simsH := &sims.Handler{Pool: pool}
 	expensesH := &expenses.Handler{Pool: pool}
+	cardsH := &cards.Handler{Pool: pool, Vault: vaultCipher}
+	walletH := &wallet.Handler{Pool: pool}
+	subsH := &subscriptions.Handler{Pool: pool}
+	zcH := &zaincash.Handler{
+		Pool: pool,
+		Cfg: zaincash.Config{
+			Secret:         cfg.ZainCashSecret,
+			MerchantID:     cfg.ZainCashMerchantID,
+			Msisdn:         cfg.ZainCashMsisdn,
+			APIURL:         cfg.ZainCashAPIURL,
+			RedirectURL:    cfg.ZainCashRedirectURL,
+			AllowSimulator: cfg.AllowZainCashSimulator,
+		},
+	}
 
 	v2 := app.Group("/api/v2")
 	v2.Post("/auth/register", authH.Register)
 	v2.Post("/auth/login", authH.Login)
+
+	// Public Phase 3 endpoints (plans catalog + signed ZainCash callbacks + gated simulator)
+	v2.Get("/subscriptions/plans", subsH.ListPlans)
+	v2.Post("/payments/zaincash/webhook", zcH.Webhook)
+	v2.Get("/payments/zaincash/redirect", zcH.Redirect)
+	v2.Post("/payments/zaincash/simulator", zcH.Simulator)
 
 	protected := v2.Group("", middleware.RequireAuth(cfg.JWTSecret))
 	protected.Get("/auth/me", authH.Me)
@@ -87,6 +117,19 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 	protected.Post("/expenses", expensesH.Upsert)
 	protected.Delete("/expenses/:client_id", expensesH.SoftDelete)
 	protected.Get("/ledger/summary", expensesH.Summary)
+
+	// Phase 3: Encrypted Digital Cards Vault, Wallet Ledger, Subscriptions & ZainCash Init
+	protected.Get("/cards", cardsH.List)
+	protected.Post("/cards/purchase", cardsH.Purchase)
+	protected.Get("/cards/sales", cardsH.ListSales)
+
+	protected.Get("/wallet", walletH.Summary)
+
+	protected.Get("/subscriptions/status", subsH.Status)
+	protected.Post("/subscriptions/redeem", subsH.Redeem)
+	protected.Post("/subscriptions/buy-with-wallet", subsH.BuyWithWallet)
+
+	protected.Post("/payments/zaincash/init", zcH.Init)
 
 	return app
 }

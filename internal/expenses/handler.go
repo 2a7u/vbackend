@@ -263,10 +263,12 @@ func (h *Handler) Summary(c *fiber.Ctx) error {
 	}
 
 	var (
-		grossProfit        int64
+		simProfit          int64
+		cardProfit         int64
 		totalCashDelta     int64
 		pendingCommissions int64
 		simSalesCount      int64
+		cardSalesCount     int64
 		totalExpenses      int64
 		inStockCount       int64
 	)
@@ -279,8 +281,18 @@ func (h *Handler) Summary(c *fiber.Ctx) error {
 		 FROM sim_sales
 		 WHERE `+strings.Join(saleClauses, " AND "),
 		saleArgs...,
-	).Scan(&grossProfit, &totalCashDelta, &pendingCommissions, &simSalesCount); err != nil {
+	).Scan(&simProfit, &totalCashDelta, &pendingCommissions, &simSalesCount); err != nil {
 		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حساب ملخص المبيعات")
+	}
+
+	if err := h.Pool.QueryRow(c.Context(),
+		`SELECT COALESCE(SUM(profit_amount), 0),
+		        COUNT(*)
+		 FROM credit_sales
+		 WHERE `+strings.Join(saleClauses, " AND "),
+		saleArgs...,
+	).Scan(&cardProfit, &cardSalesCount); err != nil {
+		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حساب أرباح البطاقات")
 	}
 
 	if err := h.Pool.QueryRow(c.Context(),
@@ -299,13 +311,18 @@ func (h *Handler) Summary(c *fiber.Ctx) error {
 		return middleware.Fail(c, fiber.StatusInternalServerError, "db_error", "تعذر حساب المخزون المتاح")
 	}
 
+	grossProfit := simProfit + cardProfit
+
 	return middleware.OK(c, fiber.Map{
 		"gross_profit":        grossProfit,
+		"sim_profit":          simProfit,
+		"card_profit":         cardProfit,
 		"total_expenses":      totalExpenses,
 		"net_profit":          grossProfit - totalExpenses,
 		"cash_in_drawer":      totalCashDelta - totalExpenses,
 		"pending_commissions": pendingCommissions,
 		"sim_sales_count":     simSalesCount,
+		"card_sales_count":    cardSalesCount,
 		"in_stock_sims_count": inStockCount,
 	})
 }

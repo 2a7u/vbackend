@@ -20,6 +20,7 @@ import (
 	"venus_backend/internal/config"
 	"venus_backend/internal/db"
 	"venus_backend/internal/server"
+	"venus_backend/internal/vault"
 )
 
 type envelope struct {
@@ -120,10 +121,11 @@ func TestPhase1FullLifecycle(t *testing.T) {
 	}
 
 	cfg := config.Config{
-		Port:        "8080",
-		JWTSecret:   "v2-clean-integration-test-secret-key!",
-		JWTTTL:      24 * time.Hour,
-		CORSOrigins: "*",
+		Port:                 "8080",
+		JWTSecret:            "v2-clean-integration-test-secret-key!",
+		JWTTTL:               24 * time.Hour,
+		CORSOrigins:          "*",
+		VoucherEncryptionKey: vault.GenerateTestKeyHex(),
 	}
 	app := server.New(pool, cfg)
 

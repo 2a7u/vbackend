@@ -99,12 +99,12 @@ CREATE TABLE IF NOT EXISTS activation_codes (
     deleted_at      TIMESTAMPTZ NULL
 );
 
--- 6. wallet_transactions (Phase 2-4)
+-- 6. wallet_transactions (Phase 3)
 CREATE TABLE IF NOT EXISTS wallet_transactions (
     id             BIGSERIAL PRIMARY KEY,
     client_id      UUID NOT NULL,
     user_id        BIGINT NOT NULL REFERENCES users(id),
-    tx_type        TEXT NOT NULL CHECK (tx_type IN ('credit', 'debit', 'topup', 'purchase', 'refund', 'adjustment')),
+    tx_type        TEXT NOT NULL CHECK (tx_type IN ('credit', 'debit', 'topup', 'purchase', 'refund', 'adjustment', 'voucher_purchase', 'subscription_purchase', 'wallet_topup')),
     amount         BIGINT NOT NULL CHECK (amount > 0),
     balance_before BIGINT NOT NULL,
     balance_after  BIGINT NOT NULL,
@@ -117,7 +117,26 @@ CREATE TABLE IF NOT EXISTS wallet_transactions (
     UNIQUE (user_id, client_id)
 );
 
--- 7. digital_cards (Phase 2-4)
+-- Ensure Phase 3 tx_type values are allowed on pre-existing Phase 1/2 databases.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'wallet_transactions_tx_type_check'
+          AND conrelid = 'wallet_transactions'::regclass
+    ) THEN
+        ALTER TABLE wallet_transactions DROP CONSTRAINT wallet_transactions_tx_type_check;
+    END IF;
+    ALTER TABLE wallet_transactions
+        ADD CONSTRAINT wallet_transactions_tx_type_check
+        CHECK (tx_type IN ('credit', 'debit', 'topup', 'purchase', 'refund', 'adjustment', 'voucher_purchase', 'subscription_purchase', 'wallet_topup'));
+END $$;
+
+CREATE INDEX IF NOT EXISTS idx_wallet_tx_user_created_active
+    ON wallet_transactions (user_id, created_at DESC)
+    WHERE deleted_at IS NULL;
+
+-- 7. digital_cards (Phase 3)
 CREATE TABLE IF NOT EXISTS digital_cards (
     id            BIGSERIAL PRIMARY KEY,
     client_id     UUID NOT NULL UNIQUE,
@@ -127,13 +146,18 @@ CREATE TABLE IF NOT EXISTS digital_cards (
     cost_amount   BIGINT NOT NULL CHECK (cost_amount >= 0),
     sell_amount   BIGINT NOT NULL CHECK (sell_amount >= 0),
     image_url     TEXT,
+    is_popular    BOOLEAN NOT NULL DEFAULT FALSE,
+    sort_order    INT NOT NULL DEFAULT 0,
     is_active     BOOLEAN NOT NULL DEFAULT TRUE,
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at    TIMESTAMPTZ NULL
 );
 
--- 8. vouchers (Phase 2-4)
+ALTER TABLE digital_cards ADD COLUMN IF NOT EXISTS is_popular BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE digital_cards ADD COLUMN IF NOT EXISTS sort_order INT NOT NULL DEFAULT 0;
+
+-- 8. vouchers (Phase 3 — encrypted AES-256-GCM PIN vault)
 CREATE TABLE IF NOT EXISTS vouchers (
     id             BIGSERIAL PRIMARY KEY,
     client_id      UUID NOT NULL UNIQUE,
@@ -149,6 +173,10 @@ CREATE TABLE IF NOT EXISTS vouchers (
     updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at     TIMESTAMPTZ NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_vouchers_card_available
+    ON vouchers (card_id, id ASC)
+    WHERE status = 'available' AND deleted_at IS NULL;
 
 -- 9. sim_inventory (Phase 2)
 CREATE TABLE IF NOT EXISTS sim_inventory (
@@ -208,11 +236,14 @@ CREATE INDEX IF NOT EXISTS idx_sim_sales_user_sold_active
     ON sim_sales (user_id, sold_at DESC)
     WHERE deleted_at IS NULL;
 
--- 11. credit_sales (Phase 2-4)
+-- 11. credit_sales (Phase 3)
 CREATE TABLE IF NOT EXISTS credit_sales (
     id            BIGSERIAL PRIMARY KEY,
     client_id     UUID NOT NULL,
     user_id       BIGINT NOT NULL REFERENCES users(id),
+    card_id       BIGINT REFERENCES digital_cards(id),
+    voucher_id    BIGINT REFERENCES vouchers(id),
+    card_title    TEXT,
     operator      TEXT NOT NULL,
     category      TEXT NOT NULL,
     cost_amount   BIGINT NOT NULL DEFAULT 0 CHECK (cost_amount >= 0),
@@ -223,6 +254,32 @@ CREATE TABLE IF NOT EXISTS credit_sales (
     created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     deleted_at    TIMESTAMPTZ NULL,
+    UNIQUE (user_id, client_id)
+);
+
+ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS card_id BIGINT REFERENCES digital_cards(id);
+ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS voucher_id BIGINT REFERENCES vouchers(id);
+ALTER TABLE credit_sales ADD COLUMN IF NOT EXISTS card_title TEXT;
+
+CREATE INDEX IF NOT EXISTS idx_credit_sales_user_sold_active
+    ON credit_sales (user_id, sold_at DESC)
+    WHERE deleted_at IS NULL;
+
+-- 15. zaincash_orders (Phase 3 — strict purpose isolation & idempotent webhook processing)
+CREATE TABLE IF NOT EXISTS zaincash_orders (
+    id             BIGSERIAL PRIMARY KEY,
+    client_id      UUID NOT NULL,
+    user_id        BIGINT NOT NULL REFERENCES users(id),
+    purpose        TEXT NOT NULL CHECK (purpose IN ('wallet_topup', 'subscription')),
+    amount         BIGINT NOT NULL CHECK (amount > 0),
+    plan_key       TEXT,
+    duration_days  INT,
+    provider_tx_id TEXT UNIQUE,
+    status         TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'failed', 'cancelled')),
+    processed_at   TIMESTAMPTZ,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    deleted_at     TIMESTAMPTZ NULL,
     UNIQUE (user_id, client_id)
 );
 

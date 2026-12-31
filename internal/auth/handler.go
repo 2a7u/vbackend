@@ -120,8 +120,8 @@ func (h *Handler) Register(c *fiber.Ctx) error {
 
 	var u UserDTO
 	err = h.Pool.QueryRow(c.Context(),
-		`INSERT INTO users (full_name, shop_name, phone, email, password_hash, role, device_id)
-		 VALUES ($1, $2, $3, $4, $5, 'subscriber', $6)
+		`INSERT INTO users (full_name, shop_name, phone, email, password_hash, role, device_id, plan_key, subscription_expires_at)
+		 VALUES ($1, $2, $3, $4, $5, 'subscriber', $6, 'trial', NOW() + INTERVAL '7 days')
 		 RETURNING id, full_name, shop_name, phone, email, role, wallet_balance, plan_key,
 		           subscription_expires_at, device_locked, is_active, created_at, updated_at`,
 		fullName, shopName, phone, email, string(hash), deviceID,
