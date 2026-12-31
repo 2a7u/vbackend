@@ -54,6 +54,12 @@ const (
 	defaultUATBaseURL      = "https://pg-api-uat.zaincash.iq"
 )
 
+// isZainCashSimulatorAllowed gates ALL mock/fallback checkout endpoints.
+// Strictly FALSE by default — fails closed in production unless explicitly enabled.
+func isZainCashSimulatorAllowed() bool {
+	return strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_ZAINCASH_SIMULATOR")), "true")
+}
+
 // zainConfig reads the ZainCash credentials from the environment.
 type zainConfig struct {
 	MerchantID  string
@@ -334,13 +340,19 @@ func (h *ZainCashHandler) InitZainCash(c *fiber.Ctx) error {
 		remoteErr = oauthErr
 	}
 
-	// Fallback mechanism: If pg-api-uat.zaincash.iq fails or returns an error,
-	// fallback to our hosted interactive Arabic UAT checkout page.
+	// Fail-closed: only fall back to the local simulator checkout when explicitly enabled.
 	if remoteErr != nil || txID == "" || redirectURL == "" {
+		if !isZainCashSimulatorAllowed() {
+			log.Printf("[ZainCash] Gateway init failed and ALLOW_ZAINCASH_SIMULATOR is false (order=%s, err=%v)", orderID, remoteErr)
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+				"error": "بوابة زين كاش غير متاحة حالياً، يرجى المحاولة لاحقاً",
+				"code":  "zaincash_unavailable",
+			})
+		}
 		isFallback = true
 		txID = externalRefUUID
 		redirectURL = fmt.Sprintf("https://vapi.urukiq.com/api/zaincash/checkout?tx=%s&order=%s&amount=%.0f", txID, orderID, req.Amount)
-		log.Printf("[ZainCash v2 UAT] Fallback interactive checkout: %s (reason: %v)", redirectURL, remoteErr)
+		log.Printf("[ZainCash Simulator] Fallback interactive checkout: %s", redirectURL)
 	}
 
 	if txID != "" && txID != externalRefUUID {
@@ -366,8 +378,14 @@ func (h *ZainCashHandler) InitZainCash(c *fiber.Ctx) error {
 }
 
 // CheckoutZainCash renders an interactive, responsive Arabic checkout page for ZainCash UAT.
-// GET /api/zaincash/checkout?tx=...&order=...&amount=... (Public browser endpoint - NO JWT required)
+// GET /api/zaincash/checkout?tx=...&order=...&amount=... (Public browser endpoint - gated by ALLOW_ZAINCASH_SIMULATOR)
 func (h *ZainCashHandler) CheckoutZainCash(c *fiber.Ctx) error {
+	if !isZainCashSimulatorAllowed() {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "وضع المحاكاة لبوابة زين كاش معطّل في بيئة الإنتاج",
+			"code":  "simulator_disabled",
+		})
+	}
 	txID := strings.TrimSpace(c.Query("tx"))
 	orderID := strings.TrimSpace(c.Query("order"))
 	amount := strings.TrimSpace(c.Query("amount"))
@@ -458,17 +476,17 @@ func (h *ZainCashHandler) CheckoutZainCash(c *fiber.Ctx) error {
 
             <div class="form-group">
                 <label class="form-label">رقم محفظة زين كاش (MSISDN):</label>
-                <input class="form-input" type="text" name="msisdn" value="9647802999569" required dir="ltr" />
+                <input class="form-input" type="text" name="msisdn" placeholder="9647XXXXXXXXX" required dir="ltr" />
             </div>
 
             <div class="form-group">
                 <label class="form-label">الرمز السري للمحفظة (PIN):</label>
-                <input class="form-input" type="password" name="pin" value="1111" maxlength="4" required dir="ltr" />
+                <input class="form-input" type="password" name="pin" placeholder="••••" maxlength="4" required dir="ltr" />
             </div>
 
             <div class="form-group">
                 <label class="form-label">رمز التحقق السريع (OTP):</label>
-                <input class="form-input" type="text" name="otp" value="111111" maxlength="6" required dir="ltr" />
+                <input class="form-input" type="text" name="otp" placeholder="••••••" maxlength="6" required dir="ltr" />
             </div>
 
             <div class="notice-box">
@@ -492,9 +510,15 @@ func (h *ZainCashHandler) CheckoutZainCash(c *fiber.Ctx) error {
 	return c.SendString(html)
 }
 
-// ConfirmCheckoutZainCash handles the form submission from the hosted checkout page.
-// POST /api/zaincash/checkout/confirm (Public browser form submission endpoint)
+// ConfirmCheckoutZainCash handles the form submission from the hosted simulator checkout page.
+// POST /api/zaincash/checkout/confirm (strictly gated by ALLOW_ZAINCASH_SIMULATOR)
 func (h *ZainCashHandler) ConfirmCheckoutZainCash(c *fiber.Ctx) error {
+	if !isZainCashSimulatorAllowed() {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "وضع المحاكاة لبوابة زين كاش معطّل في بيئة الإنتاج",
+			"code":  "simulator_disabled",
+		})
+	}
 	txID := strings.TrimSpace(c.FormValue("tx"))
 	orderID := strings.TrimSpace(c.FormValue("order"))
 	amountStr := strings.TrimSpace(c.FormValue("amount"))
@@ -552,9 +576,11 @@ func (h *ZainCashHandler) RedirectZainCash(c *fiber.Ctx) error {
 	status := strings.ToUpper(strings.TrimSpace(c.Query("status")))
 
 	// Handle live ZainCash JWT token if provided in query (?token=...)
+	jwtVerified := false
 	if tokenStr := strings.TrimSpace(c.Query("token")); tokenStr != "" {
 		cfg := zainCfg()
 		if verifyZainJWT(tokenStr, cfg.SecretKey) {
+			jwtVerified = true
 			claims := jwt.MapClaims{}
 			_, _, _ = jwt.NewParser().ParseUnverified(tokenStr, claims)
 			if s, ok := claims["status"].(string); ok && s != "" {
@@ -571,7 +597,7 @@ func (h *ZainCashHandler) RedirectZainCash(c *fiber.Ctx) error {
 
 	c.Set("Content-Type", "text/html; charset=utf-8")
 
-	if status == "SUCCESS" || status == "PAID" || status == "COMPLETED" {
+	if (status == "SUCCESS" || status == "PAID" || status == "COMPLETED") && (jwtVerified || isZainCashSimulatorAllowed()) {
 		_ = h.markPaymentSuccess(c.Context(), txID, orderID, amount, "", 0, "", "", "", 0)
 
 		html := fmt.Sprintf(`<!DOCTYPE html>
@@ -698,8 +724,17 @@ func (h *ZainCashHandler) WebhookZainCash(c *fiber.Ctx) error {
 	}
 
 	claims := jwt.MapClaims{}
+	jwtVerified := false
 	if tokenStr != "" && verifyZainJWT(tokenStr, cfg.SecretKey) {
+		jwtVerified = true
 		_, _, _ = jwt.NewParser().ParseUnverified(tokenStr, claims)
+	}
+
+	if !jwtVerified && !isZainCashSimulatorAllowed() {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+			"error": "توقيع إشعار زين كاش غير صالح أو مفقود",
+			"code":  "invalid_webhook_signature",
+		})
 	}
 
 	status, _ := claims["status"].(string)
@@ -1162,9 +1197,15 @@ func hmacSHA256(data, key string) string {
 	return base64.StdEncoding.EncodeToString(mac.Sum(nil))
 }
 
-// ConfirmInAppZainCash processes the in-app ZainCash gateway checkout.
-// POST /api/payments/zaincash/confirm
+// ConfirmInAppZainCash processes the in-app simulator checkout.
+// POST /api/payments/zaincash/confirm (strictly gated by ALLOW_ZAINCASH_SIMULATOR)
 func (h *ZainCashHandler) ConfirmInAppZainCash(c *fiber.Ctx) error {
+	if !isZainCashSimulatorAllowed() {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "وضع المحاكاة لبوابة زين كاش معطّل في بيئة الإنتاج",
+			"code":  "simulator_disabled",
+		})
+	}
 	var req struct {
 		UserID        int64   `json:"user_id"`
 		OrderID       string  `json:"order_id"`

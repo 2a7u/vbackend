@@ -45,14 +45,8 @@ func BuildDownloadHTML() string {
   <!-- NAVBAR -->
   <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-[#CBF3F0]">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-white ring-1 ring-[#CBF3F0] shadow-sm p-0.5 flex-shrink-0">
-          ` + GetVenusLogoSVG("w-full h-full") + `
-        </div>
-        <div class="leading-tight">
-          <span class="block text-base font-black text-[#0F172A]">فينوس</span>
-          <span class="block text-[10px] font-extrabold tracking-widest text-[#1FA396]">VENUS POS</span>
-        </div>
+      <a href="/" class="flex items-center">
+        ` + GetVenusLogoSVG("h-8 w-auto") + `
       </a>
 
       <div class="flex items-center gap-2.5">
@@ -70,8 +64,8 @@ func BuildDownloadHTML() string {
     <!-- MAIN DOWNLOAD CARD -->
     <section class="bg-white rounded-[32px] border border-[#CBF3F0] shadow-[0_20px_50px_-15px_rgba(46,196,182,0.18)] p-6 sm:p-10">
       <div class="flex flex-col md:flex-row items-center md:items-start gap-7 text-center md:text-right">
-        <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] bg-white ring-2 ring-[#CBF3F0] shadow-lg shadow-[#2EC4B6]/15 p-1.5 flex-shrink-0">
-          ` + GetVenusLogoSVG("w-full h-full") + `
+        <div class="px-5 py-4 rounded-[24px] bg-gradient-to-br from-[#2EC4B6] to-[#1FA89B] shadow-lg shadow-[#2EC4B6]/20 flex items-center justify-center flex-shrink-0">
+          ` + GetVenusLogoWhiteSVG("h-9 w-auto") + `
         </div>
 
         <div class="flex-1 space-y-4">
@@ -81,7 +75,7 @@ func BuildDownloadHTML() string {
               مركز التحميل الرسمي
             </span>
             <span id="release-version-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFBF69]/35 text-[#0F172A] text-xs font-extrabold">
-              v1.1.0 (Build 3)
+              v1.2.0 (Build 4)
             </span>
           </div>
 
@@ -106,6 +100,12 @@ func BuildDownloadHTML() string {
               </a>
             </div>
 
+            <div id="abi-links" class="hidden flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs font-bold">
+              <span class="text-[#475569]">نسخ إضافية حسب المعالج:</span>
+              <a id="link-armv7" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#CBF3F0] text-[#0F172A] transition" dir="ltr">armeabi-v7a</a>
+              <a id="link-x86" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#CBF3F0] text-[#0F172A] transition" dir="ltr">x86_64</a>
+            </div>
+
             <div id="apk-status-notice" class="hidden rounded-2xl bg-[#FFBF69]/20 border border-[#FF9F1C]/40 px-4 py-3 text-xs sm:text-sm font-bold text-[#0F172A] flex flex-col sm:flex-row items-center justify-between gap-2">
               <span class="flex items-center gap-2">
                 <span class="text-[#FF9F1C]">` + LucideIcon("info", "w-4 h-4") + `</span>
@@ -121,11 +121,11 @@ func BuildDownloadHTML() string {
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-8 pt-8 border-t border-slate-100">
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">الإصدار</span>
-          <span id="meta-version" class="text-base font-black text-[#0F172A]">1.1.0</span>
+          <span id="meta-version" class="text-base font-black text-[#0F172A]">1.2.0</span>
         </div>
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">رقم البناء</span>
-          <span id="meta-build" class="text-base font-black text-[#0F172A]">Build 3</span>
+          <span id="meta-build" class="text-base font-black text-[#0F172A]">Build 4</span>
         </div>
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">تاريخ الإصدار</span>
@@ -184,24 +184,24 @@ func BuildDownloadHTML() string {
     <section class="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <h2 class="text-lg sm:text-xl font-black text-[#0F172A]">سجل التحديثات (Changelog)</h2>
-        <span class="px-3 py-1 rounded-full bg-[#CBF3F0]/70 text-[#0F172A] text-xs font-extrabold">الإصدار 1.1.0</span>
+        <span class="px-3 py-1 rounded-full bg-[#CBF3F0]/70 text-[#0F172A] text-xs font-extrabold">الإصدار 1.2.0</span>
       </div>
       <ul class="space-y-3 text-sm font-semibold text-[#475569]">
         <li class="flex items-start gap-2.5">
           <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
-          <span>هوية بصرية موحدة جديدة وشعار <strong class="text-[#0F172A]">فينوس</strong> بألوان الأخضر البحري والعنبري المضيء.</span>
+          <span>توحيد الهوية اللونية وشعار <strong class="text-[#0F172A]">VENUS</strong> الكامل وأيقونات Lucide في التطبيق والمنصة والوصولات.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
-          <span>تحسين استقرار تسجيل الدخول، عزل بيانات كل مشترك عند التبديل بين الحسابات، ودعم كامل لتسريع المزامنة اللحظية.</span>
+          <span>إصلاح تنسيق العملة والأرقام والفواصل والاتجاه العربي (RTL/BiDi) بالكامل في جميع الشاشات.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
-          <span>تحسين عرض الشاشات العربية على مختلف مقاسات الهواتف وتوحيد الأيقونات الخطية في التطبيق والمنصة.</span>
+          <span>تحسين شاشات الأقساط والخطوط والبطاقات وتوحيد الطباعة الحرارية العربية كصورة أحادية اللون عالية الوضوح.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
-          <span>تأمين بوابة زين كاش مع عزل تام بين تغذية المحفظة وتفعيل الباقات ومنع العمليات المكررة.</span>
+          <span>تشديد أمان بوابة زين كاش وتعطيل وضع المحاكاة افتراضياً في بيئة الإنتاج.</span>
         </li>
       </ul>
     </section>
@@ -228,8 +228,8 @@ func BuildDownloadHTML() string {
         const info = await res.json();
         if (!info) return;
 
-        const ver = info.version || '1.1.0';
-        const build = info.build_number || '3';
+        const ver = info.version || '1.2.0';
+        const build = info.build_number || '4';
         const date = info.release_date || '2026-12-31';
 
         const elBadge = document.getElementById('release-version-badge');
@@ -250,6 +250,24 @@ func BuildDownloadHTML() string {
 
         if (elBtn && info.download_url) {
           elBtn.setAttribute('href', info.download_url);
+        }
+
+        if (info.downloads) {
+          const wrap = document.getElementById('abi-links');
+          const a7 = document.getElementById('link-armv7');
+          const ax = document.getElementById('link-x86');
+          let anyExtra = false;
+          if (info.downloads.armeabi_v7a && a7) {
+            a7.setAttribute('href', info.downloads.armeabi_v7a);
+            a7.classList.remove('hidden');
+            anyExtra = true;
+          }
+          if (info.downloads.x86_64 && ax) {
+            ax.setAttribute('href', info.downloads.x86_64);
+            ax.classList.remove('hidden');
+            anyExtra = true;
+          }
+          if (anyExtra && wrap) wrap.classList.remove('hidden');
         }
 
         if (info.apk_available === false) {

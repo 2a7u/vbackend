@@ -52,14 +52,8 @@ func BuildLandingHTML() string {
   <!-- STICKY NAVBAR -->
   <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-[#CBF3F0]">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-3 group">
-        <div class="w-11 h-11 rounded-2xl bg-white ring-1 ring-[#CBF3F0] shadow-sm p-0.5 flex-shrink-0 group-hover:scale-105 transition-transform">
-          ` + GetVenusLogoSVG("w-full h-full") + `
-        </div>
-        <div class="leading-tight">
-          <span class="block text-base sm:text-lg font-black text-[#0F172A]">فينوس</span>
-          <span class="block text-[10px] font-extrabold tracking-widest text-[#1FA396]">VENUS POS</span>
-        </div>
+      <a href="/" class="flex items-center group">
+        ` + GetVenusLogoSVG("h-8 w-auto group-hover:opacity-90 transition-opacity") + `
       </a>
 
       <nav class="hidden md:flex items-center gap-7 text-sm font-bold text-[#475569]">
@@ -140,14 +134,9 @@ func BuildLandingHTML() string {
         <div class="lg:col-span-5">
           <div class="bg-white rounded-[32px] border border-[#CBF3F0] shadow-[0_24px_60px_-15px_rgba(46,196,182,0.22)] p-6 sm:p-7 space-y-5">
             <div class="flex items-center justify-between border-b border-slate-100 pb-4">
-              <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0]/50 p-1 flex-shrink-0">
-                  ` + GetVenusLogoSVG("w-full h-full") + `
-                </div>
-                <div>
-                  <h2 class="font-black text-[#0F172A] text-base">VENUS POS</h2>
-                  <p class="text-xs font-semibold text-[#475569]">لوحة نقطة بيع ذكية ومحمية</p>
-                </div>
+              <div class="flex flex-col items-start gap-1">
+                ` + GetVenusLogoSVG("h-7 w-auto") + `
+                <p class="text-xs font-semibold text-[#475569]">لوحة نقطة بيع ذكية ومحمية</p>
               </div>
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#CBF3F0] text-[#0F172A] text-[11px] font-black">
                 <span class="w-1.5 h-1.5 rounded-full bg-[#1FA396]"></span>
@@ -415,14 +404,9 @@ func BuildLandingHTML() string {
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 pb-10 border-b border-white/10">
         <div class="space-y-4 lg:col-span-2">
-          <div class="flex items-center gap-3">
-            <div class="w-11 h-11 rounded-2xl bg-white p-0.5">
-              ` + GetVenusLogoSVG("w-full h-full") + `
-            </div>
-            <div>
-              <div class="font-black text-lg leading-tight">فينوس — VENUS POS</div>
-              <div class="text-xs font-bold text-[#2EC4B6]">urukiq.com</div>
-            </div>
+          <div class="flex flex-col items-start gap-1.5">
+            ` + GetVenusLogoWhiteSVG("h-8 w-auto") + `
+            <div class="text-xs font-bold text-[#2EC4B6]">urukiq.com</div>
           </div>
           <p class="text-sm text-slate-300 max-w-md leading-relaxed">
             منصة نقاط البيع والمحافظ الرقمية المصممة لنقاط البيع ووكلاء الاتصالات في العراق مع حماية عالية ومزامنة لحظية.

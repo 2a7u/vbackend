@@ -41,40 +41,24 @@
   <!-- NAVBAR -->
   <header class="sticky top-0 z-40 bg-white/90 backdrop-blur-lg border-b border-[#CBF3F0]">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-[72px] flex items-center justify-between gap-4">
-      <a href="/" class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-2xl bg-white ring-1 ring-[#CBF3F0] shadow-sm p-0.5 flex-shrink-0">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-full h-full" aria-label="VENUS POS">
+      <a href="/" class="flex items-center">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 228 56" class="h-8 w-auto" role="img" aria-label="VENUS">
   <defs>
-    <linearGradient id="vp-bg" x1="32" y1="24" x2="480" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="65%" stop-color="#F1FCFB"/>
-      <stop offset="100%" stop-color="#CBF3F0"/>
-    </linearGradient>
-    <linearGradient id="vp-left" x1="108" y1="112" x2="270" y2="404" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2EC4B6"/>
-      <stop offset="100%" stop-color="#199B8E"/>
-    </linearGradient>
-    <linearGradient id="vp-right" x1="252" y1="398" x2="394" y2="112" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#FFBF69"/>
-    </linearGradient>
-    <linearGradient id="vp-crease" x1="210" y1="316" x2="276" y2="404" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F766E" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#0F766E" stop-opacity="0.0"/>
+    <linearGradient id="vw-teal" x1="12" y1="8" x2="206" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1FA89B"/>
+      <stop offset="100%" stop-color="#2EC4B6"/>
     </linearGradient>
   </defs>
-  <rect x="20" y="20" width="472" height="472" rx="118" ry="118" fill="url(#vp-bg)" stroke="#2EC4B6" stroke-opacity="0.28" stroke-width="10"/>
-  <path d="M256 398 L216 322 L330 120 C338 106 356 102 370 110 L394 124 C408 132 412 150 404 164 L274 398 C268 408 260 406 256 398 Z" fill="url(#vp-right)"/>
-  <path d="M108 158 C101 144 106 126 120 119 L146 107 C160 101 177 107 184 121 L296 346 L266 402 C258 416 238 416 230 402 L108 158 Z" fill="url(#vp-left)"/>
-  <path d="M216 322 L256 398 L296 346 L248 286 Z" fill="url(#vp-crease)"/>
-  <path d="M392 66 L402 96 L432 106 L402 116 L392 146 L382 116 L352 106 L382 96 Z" fill="#FF9F1C"/>
-  <circle cx="392" cy="106" r="6" fill="#FFFFFF"/>
+  <g fill="none" stroke="url(#vw-teal)" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 16 14 L 27.6 39.2 Q 31 44.2 34.4 39.2 L 46 14"/>
+    <path d="M 83 14 H 66 C 61.5 14 59 16.5 59 21 V 35 C 59 39.5 61.5 42 66 42 H 83"/>
+    <path d="M 59 28 H 79"/>
+    <path d="M 98 42 V 17.5 C 98 13.8 102.6 12.6 105.0 15.6 L 119.0 40.4 C 121.4 43.4 126 42.2 126 38.5 V 14"/>
+    <path d="M 141 14 V 30 C 141 37.2 146.8 42 154 42 C 161.2 42 167 37.2 167 30 V 14"/>
+    <path d="M 202.5 18.8 C 200.5 15.4 196.6 13.6 191.8 13.6 C 185.6 13.6 181.2 16.8 181.2 21.4 C 181.2 26.2 185.4 27.6 192.4 28.8 C 199.4 30.0 203.8 31.8 203.8 36.2 C 203.8 40.4 199.2 42.8 192.2 42.8 C 186.6 42.8 182.4 40.8 180.5 37.6"/>
+  </g>
+  <circle cx="211.5" cy="13.5" r="4.2" fill="#FF9F1C"/>
 </svg>
-        </div>
-        <div class="leading-tight">
-          <span class="block text-base font-black text-[#0F172A]">فينوس</span>
-          <span class="block text-[10px] font-extrabold tracking-widest text-[#1FA396]">VENUS POS</span>
-        </div>
       </a>
 
       <div class="flex items-center gap-2.5">
@@ -92,33 +76,17 @@
     <!-- MAIN DOWNLOAD CARD -->
     <section class="bg-white rounded-[32px] border border-[#CBF3F0] shadow-[0_20px_50px_-15px_rgba(46,196,182,0.18)] p-6 sm:p-10">
       <div class="flex flex-col md:flex-row items-center md:items-start gap-7 text-center md:text-right">
-        <div class="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] bg-white ring-2 ring-[#CBF3F0] shadow-lg shadow-[#2EC4B6]/15 p-1.5 flex-shrink-0">
-          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" class="w-full h-full" aria-label="VENUS POS">
-  <defs>
-    <linearGradient id="vp-bg" x1="32" y1="24" x2="480" y2="488" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF"/>
-      <stop offset="65%" stop-color="#F1FCFB"/>
-      <stop offset="100%" stop-color="#CBF3F0"/>
-    </linearGradient>
-    <linearGradient id="vp-left" x1="108" y1="112" x2="270" y2="404" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#2EC4B6"/>
-      <stop offset="100%" stop-color="#199B8E"/>
-    </linearGradient>
-    <linearGradient id="vp-right" x1="252" y1="398" x2="394" y2="112" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FF9F1C"/>
-      <stop offset="100%" stop-color="#FFBF69"/>
-    </linearGradient>
-    <linearGradient id="vp-crease" x1="210" y1="316" x2="276" y2="404" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0F766E" stop-opacity="0.45"/>
-      <stop offset="100%" stop-color="#0F766E" stop-opacity="0.0"/>
-    </linearGradient>
-  </defs>
-  <rect x="20" y="20" width="472" height="472" rx="118" ry="118" fill="url(#vp-bg)" stroke="#2EC4B6" stroke-opacity="0.28" stroke-width="10"/>
-  <path d="M256 398 L216 322 L330 120 C338 106 356 102 370 110 L394 124 C408 132 412 150 404 164 L274 398 C268 408 260 406 256 398 Z" fill="url(#vp-right)"/>
-  <path d="M108 158 C101 144 106 126 120 119 L146 107 C160 101 177 107 184 121 L296 346 L266 402 C258 416 238 416 230 402 L108 158 Z" fill="url(#vp-left)"/>
-  <path d="M216 322 L256 398 L296 346 L248 286 Z" fill="url(#vp-crease)"/>
-  <path d="M392 66 L402 96 L432 106 L402 116 L392 146 L382 116 L352 106 L382 96 Z" fill="#FF9F1C"/>
-  <circle cx="392" cy="106" r="6" fill="#FFFFFF"/>
+        <div class="px-5 py-4 rounded-[24px] bg-gradient-to-br from-[#2EC4B6] to-[#1FA89B] shadow-lg shadow-[#2EC4B6]/20 flex items-center justify-center flex-shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 228 56" class="h-9 w-auto" role="img" aria-label="VENUS">
+  <g fill="none" stroke="#FFFFFF" stroke-width="6.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M 16 14 L 27.6 39.2 Q 31 44.2 34.4 39.2 L 46 14"/>
+    <path d="M 83 14 H 66 C 61.5 14 59 16.5 59 21 V 35 C 59 39.5 61.5 42 66 42 H 83"/>
+    <path d="M 59 28 H 79"/>
+    <path d="M 98 42 V 17.5 C 98 13.8 102.6 12.6 105.0 15.6 L 119.0 40.4 C 121.4 43.4 126 42.2 126 38.5 V 14"/>
+    <path d="M 141 14 V 30 C 141 37.2 146.8 42 154 42 C 161.2 42 167 37.2 167 30 V 14"/>
+    <path d="M 202.5 18.8 C 200.5 15.4 196.6 13.6 191.8 13.6 C 185.6 13.6 181.2 16.8 181.2 21.4 C 181.2 26.2 185.4 27.6 192.4 28.8 C 199.4 30.0 203.8 31.8 203.8 36.2 C 203.8 40.4 199.2 42.8 192.2 42.8 C 186.6 42.8 182.4 40.8 180.5 37.6"/>
+  </g>
+  <circle cx="211.5" cy="13.5" r="4.2" fill="#FF9F1C"/>
 </svg>
         </div>
 
@@ -129,7 +97,7 @@
               مركز التحميل الرسمي
             </span>
             <span id="release-version-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FFBF69]/35 text-[#0F172A] text-xs font-extrabold">
-              v1.1.0 (Build 3)
+              v1.2.0 (Build 4)
             </span>
           </div>
 
@@ -154,6 +122,12 @@
               </a>
             </div>
 
+            <div id="abi-links" class="hidden flex flex-wrap items-center justify-center md:justify-start gap-2 text-xs font-bold">
+              <span class="text-[#475569]">نسخ إضافية حسب المعالج:</span>
+              <a id="link-armv7" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#CBF3F0] text-[#0F172A] transition" dir="ltr">armeabi-v7a</a>
+              <a id="link-x86" href="#" class="hidden px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-[#CBF3F0] text-[#0F172A] transition" dir="ltr">x86_64</a>
+            </div>
+
             <div id="apk-status-notice" class="hidden rounded-2xl bg-[#FFBF69]/20 border border-[#FF9F1C]/40 px-4 py-3 text-xs sm:text-sm font-bold text-[#0F172A] flex flex-col sm:flex-row items-center justify-between gap-2">
               <span class="flex items-center gap-2">
                 <span class="text-[#FF9F1C]"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-4 h-4" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
@@ -169,11 +143,11 @@
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5 mt-8 pt-8 border-t border-slate-100">
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">الإصدار</span>
-          <span id="meta-version" class="text-base font-black text-[#0F172A]">1.1.0</span>
+          <span id="meta-version" class="text-base font-black text-[#0F172A]">1.2.0</span>
         </div>
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">رقم البناء</span>
-          <span id="meta-build" class="text-base font-black text-[#0F172A]">Build 3</span>
+          <span id="meta-build" class="text-base font-black text-[#0F172A]">Build 4</span>
         </div>
         <div class="p-4 rounded-2xl bg-[#F8FAFC] border border-slate-200/70">
           <span class="block text-[11px] font-bold text-[#475569] mb-1">تاريخ الإصدار</span>
@@ -232,24 +206,24 @@
     <section class="bg-white rounded-3xl border border-slate-200/80 p-6 sm:p-8 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
         <h2 class="text-lg sm:text-xl font-black text-[#0F172A]">سجل التحديثات (Changelog)</h2>
-        <span class="px-3 py-1 rounded-full bg-[#CBF3F0]/70 text-[#0F172A] text-xs font-extrabold">الإصدار 1.1.0</span>
+        <span class="px-3 py-1 rounded-full bg-[#CBF3F0]/70 text-[#0F172A] text-xs font-extrabold">الإصدار 1.2.0</span>
       </div>
       <ul class="space-y-3 text-sm font-semibold text-[#475569]">
         <li class="flex items-start gap-2.5">
           <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <span>هوية بصرية موحدة جديدة وشعار <strong class="text-[#0F172A]">فينوس</strong> بألوان الأخضر البحري والعنبري المضيء.</span>
+          <span>توحيد الهوية اللونية وشعار <strong class="text-[#0F172A]">VENUS</strong> الكامل وأيقونات Lucide في التطبيق والمنصة والوصولات.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#2EC4B6] mt-0.5 flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <span>تحسين استقرار تسجيل الدخول، عزل بيانات كل مشترك عند التبديل بين الحسابات، ودعم كامل لتسريع المزامنة اللحظية.</span>
+          <span>إصلاح تنسيق العملة والأرقام والفواصل والاتجاه العربي (RTL/BiDi) بالكامل في جميع الشاشات.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <span>تحسين عرض الشاشات العربية على مختلف مقاسات الهواتف وتوحيد الأيقونات الخطية في التطبيق والمنصة.</span>
+          <span>تحسين شاشات الأقساط والخطوط والبطاقات وتوحيد الطباعة الحرارية العربية كصورة أحادية اللون عالية الوضوح.</span>
         </li>
         <li class="flex items-start gap-2.5">
           <span class="text-[#FF9F1C] mt-0.5 flex-shrink-0"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="w-[18px] h-[18px]" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg></span>
-          <span>تأمين بوابة زين كاش مع عزل تام بين تغذية المحفظة وتفعيل الباقات ومنع العمليات المكررة.</span>
+          <span>تشديد أمان بوابة زين كاش وتعطيل وضع المحاكاة افتراضياً في بيئة الإنتاج.</span>
         </li>
       </ul>
     </section>
@@ -276,8 +250,8 @@
         const info = await res.json();
         if (!info) return;
 
-        const ver = info.version || '1.1.0';
-        const build = info.build_number || '3';
+        const ver = info.version || '1.2.0';
+        const build = info.build_number || '4';
         const date = info.release_date || '2026-12-31';
 
         const elBadge = document.getElementById('release-version-badge');
@@ -298,6 +272,24 @@
 
         if (elBtn && info.download_url) {
           elBtn.setAttribute('href', info.download_url);
+        }
+
+        if (info.downloads) {
+          const wrap = document.getElementById('abi-links');
+          const a7 = document.getElementById('link-armv7');
+          const ax = document.getElementById('link-x86');
+          let anyExtra = false;
+          if (info.downloads.armeabi_v7a && a7) {
+            a7.setAttribute('href', info.downloads.armeabi_v7a);
+            a7.classList.remove('hidden');
+            anyExtra = true;
+          }
+          if (info.downloads.x86_64 && ax) {
+            ax.setAttribute('href', info.downloads.x86_64);
+            ax.classList.remove('hidden');
+            anyExtra = true;
+          }
+          if (anyExtra && wrap) wrap.classList.remove('hidden');
         }
 
         if (info.apk_available === false) {

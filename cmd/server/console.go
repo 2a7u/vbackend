@@ -49,6 +49,9 @@ var embeddedVenusLogoSVG []byte
 //go:embed favicon.svg
 var embeddedFaviconSVG []byte
 
+//go:embed favicon.ico
+var embeddedFaviconICO []byte
+
 // consoleShellFiles must never be cached by browsers or proxies.
 var consoleShellFiles = map[string]bool{
 	"index.html":                true,
@@ -59,14 +62,15 @@ var consoleShellFiles = map[string]bool{
 }
 
 type appReleaseInfo struct {
-	Version       string `json:"version"`
-	BuildNumber   string `json:"build_number"`
-	ReleaseDate   string `json:"release_date"`
-	ApkAvailable  bool   `json:"apk_available"`
-	DownloadURL   string `json:"download_url"`
-	FileSizeBytes int64  `json:"file_size_bytes,omitempty"`
-	FileSizeLabel string `json:"file_size_label,omitempty"`
-	SHA256        string `json:"sha256,omitempty"`
+	Version       string            `json:"version"`
+	BuildNumber   string            `json:"build_number"`
+	ReleaseDate   string            `json:"release_date"`
+	ApkAvailable  bool              `json:"apk_available"`
+	DownloadURL   string            `json:"download_url"`
+	Downloads     map[string]string `json:"downloads,omitempty"`
+	FileSizeBytes int64             `json:"file_size_bytes,omitempty"`
+	FileSizeLabel string            `json:"file_size_label,omitempty"`
+	SHA256        string            `json:"sha256,omitempty"`
 }
 
 type apkCacheEntry struct {
@@ -151,8 +155,8 @@ func getAPKFilePath() string {
 
 func getAppReleaseInfo() appReleaseInfo {
 	info := appReleaseInfo{
-		Version:      getenv("APP_VERSION", "1.1.0"),
-		BuildNumber:  getenv("APP_BUILD_NUMBER", "3"),
+		Version:      getenv("APP_VERSION", "1.2.0"),
+		BuildNumber:  getenv("APP_BUILD_NUMBER", "4"),
 		ReleaseDate:  getenv("APP_RELEASE_DATE", "2026-12-31"),
 		ApkAvailable: false,
 		DownloadURL:  "/download/venus-pos.apk",
@@ -195,6 +199,16 @@ func getAppReleaseInfo() appReleaseInfo {
 	if extURL := strings.TrimSpace(os.Getenv("APK_DOWNLOAD_URL")); extURL != "" {
 		info.ApkAvailable = true
 		info.DownloadURL = extURL
+		downloads := map[string]string{
+			"arm64_v8a": extURL,
+		}
+		if armv7 := strings.TrimSpace(os.Getenv("APK_DOWNLOAD_URL_ARMV7")); armv7 != "" {
+			downloads["armeabi_v7a"] = armv7
+		}
+		if x86 := strings.TrimSpace(os.Getenv("APK_DOWNLOAD_URL_X86_64")); x86 != "" {
+			downloads["x86_64"] = x86
+		}
+		info.Downloads = downloads
 		if rawSize := strings.TrimSpace(os.Getenv("APK_FILE_SIZE_BYTES")); rawSize != "" {
 			if sz, err := strconv.ParseInt(rawSize, 10, 64); err == nil && sz > 0 {
 				info.FileSizeBytes = sz
@@ -328,6 +342,11 @@ func registerConsoleRoutes(app *fiber.App, distDir string) {
 	app.Get("/assets/appicon.png", servePNG)
 	app.Get("/appicon.png", servePNG)
 	app.Get("/favicon.ico", func(c *fiber.Ctx) error {
+		if len(embeddedFaviconICO) > 0 {
+			c.Set(fiber.HeaderContentType, "image/x-icon")
+			c.Set("Cache-Control", "public, max-age=86400")
+			return c.Send(embeddedFaviconICO)
+		}
 		c.Set(fiber.HeaderContentType, "image/png")
 		if len(embeddedAppIcon) > 0 {
 			return c.Send(embeddedAppIcon)
