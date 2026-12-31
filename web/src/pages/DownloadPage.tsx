@@ -28,8 +28,8 @@ export default function DownloadPage() {
           build: '11',
           release_date: '2026-12-31',
           arm64_url: 'https://dl.urukiq.com/v2.1.0/venus-pos-v2.1.0-arm64-v8a.apk',
-          arm32_url: 'https://dl.urukiq.com/v2.1.0/venus-pos-v2.1.0-armeabi-v7a.apk',
-          arm64_size: '30.2 MB',
+          arm32_url: '',
+          arm64_size: '30.3 MB',
           arm64_sha256: '',
           changelog: [
             'ترقية فاخرة لواجهات الديون والبطاقات والخطوط والإعدادات بتصميم مصرفي متكامل',
@@ -112,10 +112,12 @@ export default function DownloadPage() {
                   <Download size={18} />
                   <span>تحميل للأجهزة الحديثة (64 بت)</span>
                 </MagneticButton>
-                <a href={release.arm32_url} className="btn btn-outline">
-                  <Download size={16} />
-                  <span>نسخة الأجهزة الأقدم (32 بت)</span>
-                </a>
+                {release.arm32_url && (
+                  <a href={release.arm32_url} className="btn btn-outline">
+                    <Download size={16} />
+                    <span>نسخة الأجهزة الأقدم (32 بت)</span>
+                  </a>
+                )}
               </div>
 
               {release.arm64_sha256 && (

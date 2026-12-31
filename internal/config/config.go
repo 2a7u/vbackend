@@ -54,7 +54,7 @@ func Load() (Config, error) {
 		AppReleaseBuild:        firstEnv("APP_BUILD_NUMBER", "APP_RELEASE_BUILD", "11"),
 		AppReleaseDate:         getenv("APP_RELEASE_DATE", "2026-12-31"),
 		AppArm64URL:            firstEnv("APK_DOWNLOAD_URL", "APP_ARM64_URL", "https://dl.urukiq.com/v2.1.0/venus-pos-v2.1.0-arm64-v8a.apk"),
-		AppArm32URL:            firstEnv("APK_DOWNLOAD_URL_ARMV7", "APP_ARM32_URL", "https://dl.urukiq.com/v2.1.0/venus-pos-v2.1.0-armeabi-v7a.apk"),
+		AppArm32URL:            firstEnv("APK_DOWNLOAD_URL_ARMV7", "APP_ARM32_URL", ""),
 		AppArm64Size:           formatAPKSize(os.Getenv("APK_FILE_SIZE_BYTES"), getenv("APP_ARM64_SIZE", "24.6 MB")),
 		AppArm64Sha256:         firstEnv("APK_SHA256", "APP_ARM64_SHA256", ""),
 	}
