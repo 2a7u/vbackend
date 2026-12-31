@@ -110,7 +110,7 @@ func registerPortalRoutes(app *fiber.App) {
 
 	app.Get("/*", func(c *fiber.Ctx) error {
 		p := c.Path()
-		if p == "/api" || strings.HasPrefix(p, "/api/") || p == "/healthz" {
+		if p == "/api" || strings.HasPrefix(p, "/api/") || p == "/healthz" || p == "/health" {
 			return fiber.ErrNotFound
 		}
 		if isLegacyConsoleHost(c) {

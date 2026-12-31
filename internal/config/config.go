@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -49,13 +50,13 @@ func Load() (Config, error) {
 		AllowZainCashSimulator: strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_ZAINCASH_SIMULATOR")), "true"),
 		BackupWorkerURL:        strings.TrimRight(strings.TrimSpace(os.Getenv("BACKUP_WORKER_URL")), "/"),
 		BackupIngestToken:      strings.TrimSpace(os.Getenv("BACKUP_INGEST_TOKEN")),
-		AppReleaseVersion:      getenv("APP_RELEASE_VERSION", "2.0.0"),
-		AppReleaseBuild:        getenv("APP_RELEASE_BUILD", "1"),
+		AppReleaseVersion:      firstEnv("APP_VERSION", "APP_RELEASE_VERSION", "2.0.0"),
+		AppReleaseBuild:        firstEnv("APP_BUILD_NUMBER", "APP_RELEASE_BUILD", "10"),
 		AppReleaseDate:         getenv("APP_RELEASE_DATE", "2026-12-31"),
-		AppArm64URL:            getenv("APP_ARM64_URL", "https://dl.urukiq.com/venus-pos-arm64-v8a.apk"),
-		AppArm32URL:            getenv("APP_ARM32_URL", "https://dl.urukiq.com/venus-pos-armeabi-v7a.apk"),
-		AppArm64Size:           getenv("APP_ARM64_SIZE", "24.6 MB"),
-		AppArm64Sha256:         strings.TrimSpace(os.Getenv("APP_ARM64_SHA256")),
+		AppArm64URL:            firstEnv("APK_DOWNLOAD_URL", "APP_ARM64_URL", "https://dl.urukiq.com/v2.0.0/venus-pos-v2.0.0-arm64-v8a.apk"),
+		AppArm32URL:            firstEnv("APK_DOWNLOAD_URL_ARMV7", "APP_ARM32_URL", "https://dl.urukiq.com/v2.0.0/venus-pos-v2.0.0-armeabi-v7a.apk"),
+		AppArm64Size:           formatAPKSize(os.Getenv("APK_FILE_SIZE_BYTES"), getenv("APP_ARM64_SIZE", "24.6 MB")),
+		AppArm64Sha256:         firstEnv("APK_SHA256", "APP_ARM64_SHA256", ""),
 	}
 
 	if cfg.DatabaseURL == "" {
@@ -85,4 +86,22 @@ func getenv(key, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func firstEnv(primary, secondary, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(primary)); v != "" {
+		return v
+	}
+	if v := strings.TrimSpace(os.Getenv(secondary)); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func formatAPKSize(rawBytes, fallback string) string {
+	b, err := strconv.ParseInt(strings.TrimSpace(rawBytes), 10, 64)
+	if err != nil || b <= 0 {
+		return fallback
+	}
+	return fmt.Sprintf("%.1f MB", float64(b)/(1024*1024))
 }

@@ -25,16 +25,16 @@ export default function DownloadPage() {
       .catch(() =>
         setRelease({
           version: '2.0.0',
-          build: '1',
+          build: '10',
           release_date: '2026-12-31',
-          arm64_url: 'https://dl.urukiq.com/venus-pos-arm64-v8a.apk',
-          arm32_url: 'https://dl.urukiq.com/venus-pos-armeabi-v7a.apk',
+          arm64_url: 'https://dl.urukiq.com/v2.0.0/venus-pos-v2.0.0-arm64-v8a.apk',
+          arm32_url: 'https://dl.urukiq.com/v2.0.0/venus-pos-v2.0.0-armeabi-v7a.apk',
           arm64_size: '24.6 MB',
           arm64_sha256: '',
           changelog: [
-            'واجهة عربية موحدة بخط ثمانية (Thmanyah) وهوية 60-30-10 الجديدة',
-            'خزنة بطاقات رقمية مشفرة بتشفير AES-256-GCM',
-            'حفظ محلي وسحابي محمي ضد فقدان البيانات',
+            'إعادة بناء شاملة بنظام عدم فقدان البيانات، خط ثمانية الموحّد، هوية 60-30-10، التفاعلات الدقيقة الـ 10، والطباعة الحرارية العربية',
+            'خزنة بطاقات رقمية مشفرة بتشفير AES-256-GCM مع حماية ذرية من الخصم المزدوج',
+            'نسخ احتياطي ليلي تلقائي إلى التخزين السحابي المعزول R2',
           ],
         }),
       )

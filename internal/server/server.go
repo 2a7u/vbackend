@@ -49,15 +49,17 @@ func New(pool *pgxpool.Pool, cfg config.Config) *fiber.App {
 		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
 	}))
 
-	// Health check verifying real PostgreSQL connectivity.
-	app.Get("/healthz", func(c *fiber.Ctx) error {
+	// Health checks verifying real PostgreSQL connectivity (/healthz and /health).
+	healthHandler := func(c *fiber.Ctx) error {
 		ctx, cancel := context.WithTimeout(c.Context(), 3*time.Second)
 		defer cancel()
 		if err := pool.Ping(ctx); err != nil {
 			return middleware.Fail(c, fiber.StatusServiceUnavailable, "db_unavailable", "قاعدة البيانات غير متاحة")
 		}
 		return middleware.OK(c, fiber.Map{"status": "ok"})
-	})
+	}
+	app.Get("/healthz", healthHandler)
+	app.Get("/health", healthHandler)
 
 	vaultCipher, err := vault.New(cfg.VoucherEncryptionKey)
 	if err != nil {
