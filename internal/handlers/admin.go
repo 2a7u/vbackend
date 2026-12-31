@@ -202,34 +202,21 @@ func FactoryResetDatabase(ctx context.Context, pool *pgxpool.Pool) error {
 	return tx.Commit(ctx)
 }
 
-// RunOneTimeResets executes the one-time zero-state production wipe on deploy
-// if 'clean_production_reset_2026_v3' has not yet been recorded in system_meta.
+// RunOneTimeResets is permanently disabled to guarantee zero automatic data loss on server boot.
 func (h *AdminHandler) RunOneTimeResets(ctx context.Context) error {
-	if h == nil || h.Pool == nil {
-		return nil
-	}
-	const resetKey = "clean_production_reset_2026_v3"
-	var exists bool
-	err := h.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM system_meta WHERE key = $1)`, resetKey).Scan(&exists)
-	if err != nil {
-		return err
-	}
-	if exists {
-		return nil // already ran once — never wipe again on subsequent server restarts
-	}
-	if err := FactoryResetDatabase(ctx, h.Pool); err != nil {
-		return err
-	}
-	_, err = h.Pool.Exec(ctx,
-		`INSERT INTO system_meta (key) VALUES ($1) ON CONFLICT (key) DO NOTHING`,
-		resetKey,
-	)
-	return err
+	_ = ctx
+	return nil
 }
 
 // FactoryReset is the admin endpoint that triggers an immediate zero-state factory reset.
+// It is fail-closed by default and strictly requires ALLOW_FACTORY_RESET=true.
 // POST /api/admin/factory-reset & POST /api/admin/system/factory-reset
 func (h *AdminHandler) FactoryReset(c *fiber.Ctx) error {
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_FACTORY_RESET")), "true") {
+		return c.Status(fiber.StatusForbidden).JSON(fiber.Map{
+			"error": "تم تعطيل إعادة ضبط المصنع لحماية بيانات المشتركين",
+		})
+	}
 	if err := FactoryResetDatabase(c.Context(), h.Pool); err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "فشل إعادة ضبط المصنع: " + err.Error()})
 	}
@@ -1047,13 +1034,13 @@ func (h *AdminHandler) GetAdminStats(c *fiber.Ctx) error {
 		simSalesCount  int64
 		simSalesProfit float64
 	)
-	_ = h.Pool.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(profit), 0) FROM sim_sales WHERE is_deleted = FALSE`).Scan(&simSalesCount, &simSalesProfit)
+	_ = h.Pool.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(profit), 0) FROM sim_sales WHERE is_deleted = FALSE AND deleted_at IS NULL`).Scan(&simSalesCount, &simSalesProfit)
 
 	var (
 		creditSalesCount  int64
 		creditSalesProfit float64
 	)
-	_ = h.Pool.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(profit), 0) FROM credit_sales WHERE is_deleted = FALSE`).Scan(&creditSalesCount, &creditSalesProfit)
+	_ = h.Pool.QueryRow(ctx, `SELECT COUNT(*), COALESCE(SUM(profit), 0) FROM credit_sales WHERE is_deleted = FALSE AND deleted_at IS NULL`).Scan(&creditSalesCount, &creditSalesProfit)
 
 	var (
 		totalCodes  int64

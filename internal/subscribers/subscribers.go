@@ -158,12 +158,12 @@ func (s *Service) GetSubscriber360(ctx context.Context, userID int64) (*Subscrib
 
 	// 3. Sales statistics
 	_ = s.Pool.QueryRow(ctx,
-		`SELECT COUNT(*), COALESCE(SUM(sell_price), 0) FROM sim_sales WHERE user_id = $1`,
+		`SELECT COUNT(*), COALESCE(SUM(sell_price), 0) FROM sim_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL`,
 		userID,
 	).Scan(&overview.SalesSummary.SimSalesCount, &overview.SalesSummary.TotalSimSalesIQD)
 
 	_ = s.Pool.QueryRow(ctx,
-		`SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM credit_sales WHERE user_id = $1`,
+		`SELECT COUNT(*), COALESCE(SUM(amount), 0) FROM credit_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL`,
 		userID,
 	).Scan(&overview.SalesSummary.CreditSalesCount, &overview.SalesSummary.TotalCreditSalesIQD)
 
@@ -177,12 +177,12 @@ func (s *Service) GetSubscriber360(ctx context.Context, userID int64) (*Subscrib
 	// 5. Debts summary
 	_ = s.Pool.QueryRow(ctx,
 		`SELECT COUNT(*) FILTER (WHERE status = 'open'), COALESCE(SUM(remaining_amount), 0)
-		 FROM debt_contracts WHERE user_id = $1`,
+		 FROM debt_contracts WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL`,
 		userID,
 	).Scan(&overview.DebtsSummary.ActiveContractsCount, &overview.DebtsSummary.RemainingDebtIQD)
 
 	_ = s.Pool.QueryRow(ctx,
-		`SELECT COALESCE(SUM(amount), 0) FROM debt_payments WHERE user_id = $1`,
+		`SELECT COALESCE(SUM(amount), 0) FROM debt_payments WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL`,
 		userID,
 	).Scan(&overview.DebtsSummary.TotalPaymentsIQD)
 

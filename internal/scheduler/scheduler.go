@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"venus_backend/internal/backup"
 	"venus_backend/internal/ledger"
 	"venus_backend/internal/reconcile"
 )
@@ -20,6 +21,7 @@ type Scheduler struct {
 	Hub          Broadcaster
 	LedgerSvc    *ledger.Service
 	ReconcileSvc *reconcile.Service
+	BackupSvc    *backup.Service
 	Loc          *time.Location
 
 	stopCh chan struct{}
@@ -29,6 +31,7 @@ type Scheduler struct {
 	lastDailyCloseDay     string
 	lastMonthlyCloseMonth string
 	lastIntegrityDay      string
+	lastNightlyBackupDay  string
 }
 
 func NewScheduler(pool *pgxpool.Pool, hub Broadcaster, ledgerSvc *ledger.Service, reconcileSvc *reconcile.Service) *Scheduler {
@@ -83,6 +86,25 @@ func (s *Scheduler) tick(ctx context.Context) {
 	thisMonthStr := nowBaghdad.Format("2006-01")
 	hour := nowBaghdad.Hour()
 	min := nowBaghdad.Minute()
+
+	// 0. Daily Nightly PostgreSQL Backup to Cloudflare R2 at 03:00 AM Baghdad time
+	if hour == 3 && min == 0 && s.lastNightlyBackupDay != todayStr && s.BackupSvc != nil && s.BackupSvc.IsConfigured() {
+		s.lastNightlyBackupDay = todayStr
+		log.Printf("[Scheduler] Running nightly PostgreSQL backup to R2 for %s...", todayStr)
+		go func() {
+			acquired, lockErr := TryAcquireAdvisoryLock(ctx, s.Pool, AdvisoryLockNightlyBackup)
+			if lockErr != nil || !acquired {
+				return
+			}
+			defer func() { _ = ReleaseAdvisoryLock(context.Background(), s.Pool, AdvisoryLockNightlyBackup) }()
+			res, err := s.BackupSvc.RunNightly(ctx, nowBaghdad, "scheduler_cron")
+			if err != nil {
+				log.Printf("[Scheduler] Nightly R2 backup error: %v", err)
+			} else {
+				log.Printf("[Scheduler] Nightly R2 backup uploaded: %s (%d bytes compressed)", res.Key, res.CompressedBytes)
+			}
+		}()
+	}
 
 	// 1. Daily Integrity Check at 04:00 AM Baghdad time
 	if hour == 4 && min == 0 && s.lastIntegrityDay != todayStr {
@@ -153,6 +175,7 @@ const (
 	AdvisoryLockDailyReconcile = 900102
 	AdvisoryLockDailyClose     = 900103
 	AdvisoryLockMonthlyClose   = 900104
+	AdvisoryLockNightlyBackup  = 900105
 )
 
 // TryAcquireAdvisoryLock attempts to acquire a PostgreSQL session advisory lock.

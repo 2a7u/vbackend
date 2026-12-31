@@ -56,7 +56,7 @@ func (s *Service) GetBIDashboard(ctx context.Context) (*BIDashboard, error) {
 	hRows, err := s.Pool.Query(ctx,
 		`SELECT EXTRACT(HOUR FROM created_at)::int AS hr, COALESCE(SUM(sell_price), 0)
 		 FROM sim_sales
-		 WHERE created_at >= now() - interval '30 days'
+		 WHERE created_at >= now() - interval '30 days' AND is_deleted = FALSE AND deleted_at IS NULL
 		 GROUP BY hr
 		 ORDER BY hr ASC`,
 	)
@@ -199,23 +199,23 @@ func (s *Service) GenerateFullBackup(ctx context.Context) ([]byte, error) {
 		},
 		{
 			key:   "sim_sales",
-			query: `SELECT id, user_id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, client_request_id, is_deleted, created_at, updated_at FROM sim_sales ORDER BY id ASC`,
+			query: `SELECT id, user_id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, client_request_id, is_deleted, deleted_at, created_at, updated_at FROM sim_sales ORDER BY id ASC`,
 		},
 		{
 			key:   "credit_sales",
-			query: `SELECT id, user_id, operator, category, cost_price, selling_price, profit, sold_by_name, client_request_id, is_deleted, created_at FROM credit_sales ORDER BY id ASC`,
+			query: `SELECT id, user_id, operator, category, cost_price, selling_price, profit, sold_by_name, client_request_id, is_deleted, deleted_at, created_at FROM credit_sales ORDER BY id ASC`,
 		},
 		{
 			key:   "debt_contracts",
-			query: `SELECT id, user_id, debtor_name, phone, description, sale_type, cost_price, total_amount, paid_amount, status, due_date, monthly_installment_amount, installment_months_count, start_date, first_due_date, notes, last_whatsapp_reminder_at, is_deleted, created_at, updated_at FROM debt_contracts ORDER BY id ASC`,
+			query: `SELECT id, user_id, debtor_name, phone, description, sale_type, cost_price, total_amount, paid_amount, status, due_date, monthly_installment_amount, installment_months_count, start_date, first_due_date, notes, last_whatsapp_reminder_at, is_deleted, deleted_at, created_at, updated_at FROM debt_contracts ORDER BY id ASC`,
 		},
 		{
 			key:   "debt_payments",
-			query: `SELECT id, user_id, contract_id, amount, previous_balance, remaining_amount, note, created_at FROM debt_payments ORDER BY id ASC`,
+			query: `SELECT id, user_id, contract_id, amount, previous_balance, remaining_amount, note, is_deleted, deleted_at, created_at FROM debt_payments ORDER BY id ASC`,
 		},
 		{
 			key:   "store_expenses",
-			query: `SELECT id, user_id, title, amount, category, notes, created_at, updated_at FROM store_expenses ORDER BY id ASC`,
+			query: `SELECT id, user_id, title, amount, category, notes, is_deleted, deleted_at, created_at, updated_at FROM store_expenses ORDER BY id ASC`,
 		},
 	}
 

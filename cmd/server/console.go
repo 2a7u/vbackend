@@ -155,8 +155,8 @@ func getAPKFilePath() string {
 
 func getAppReleaseInfo() appReleaseInfo {
 	info := appReleaseInfo{
-		Version:      getenv("APP_VERSION", "1.2.0"),
-		BuildNumber:  getenv("APP_BUILD_NUMBER", "4"),
+		Version:      getenv("APP_VERSION", "1.2.1"),
+		BuildNumber:  getenv("APP_BUILD_NUMBER", "5"),
 		ReleaseDate:  getenv("APP_RELEASE_DATE", "2026-12-31"),
 		ApkAvailable: false,
 		DownloadURL:  "/download/venus-pos.apk",

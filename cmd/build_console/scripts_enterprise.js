@@ -47,7 +47,7 @@
                 <td class="py-2 px-3 font-mono text-[10px]">#${e.id}</td>
                 <td class="py-2 px-3">${escapeHtml(e.ref_type)}</td>
                 <td class="py-2 px-3 font-black text-rose-600">${e.debit > 0 ? formatIQD(e.debit) : '—'}</td>
-                <td class="py-2 px-3 font-black text-[#1FA396]">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
+                <td class="py-2 px-3 font-black text-[#072B4F]">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
                 <td class="py-2 px-3 font-black">${formatIQD(e.balance_after)}</td>
                 <td class="py-2 px-3 text-slate-400">${formatBaghdad(e.created_at)}</td>
               </tr>
@@ -223,8 +223,8 @@
                 const stBadge = t.status === 'closed'
                   ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">مغلقة</span>'
                   : (t.status === 'replied'
-                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">تم الرد</span>'
-                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/20 text-slate-700">مفتوحة</span>');
+                      ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/55 text-[#072B4F]">تم الرد</span>'
+                      : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#8BB9D9]/20 text-slate-700">مفتوحة</span>');
                 return `
                   <tr class="hover:bg-slate-50 transition">
                     <td class="py-3 px-3 font-mono font-bold text-slate-500">#${t.id}</td>
@@ -261,7 +261,7 @@
                   <td class="py-3 px-3 font-bold text-slate-800">${escapeHtml(a.title)}</td>
                   <td class="py-3 px-3 text-slate-600 max-w-md">${escapeHtml(a.body)}</td>
                   <td class="py-3 px-3 text-[11px] font-bold text-brand">${escapeHtml(a.target_audience || 'all')}</td>
-                  <td class="py-3 px-3">${a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">نشط</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">معطل</span>'}</td>
+                  <td class="py-3 px-3">${a.is_active ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/55 text-[#072B4F]">نشط</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">معطل</span>'}</td>
                   <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(a.created_at)}</td>
                   <td class="py-3 px-3 text-center">
                     <button onclick="deleteAnnouncement(${a.id})" title="حذف" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-[#EF4444] rounded-lg transition">${lucideIcon('trash-2', 'w-4 h-4')}</button>
@@ -506,7 +506,7 @@
             <tr class="hover:bg-slate-50 transition">
               <td class="py-2.5 px-3 font-mono text-slate-500">#${row.id}</td>
               <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${escapeHtml(row.email)}</td>
-              <td class="py-2.5 px-3">${row.success ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">ناجح</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600">فاشل</span>'}</td>
+              <td class="py-2.5 px-3">${row.success ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/55 text-[#072B4F]">ناجح</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-50 text-rose-600">فاشل</span>'}</td>
               <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${escapeHtml(row.ip_address || '—')}</td>
               <td class="py-2.5 px-3 text-[11px] text-slate-400">${formatBaghdad(row.created_at)}</td>
             </tr>

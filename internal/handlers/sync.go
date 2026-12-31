@@ -129,7 +129,7 @@ func (h *SyncHandler) GetSyncState(c *fiber.Ctx) error {
 	saleRows, err := h.Pool.Query(ctx,
 		`SELECT id, barcode, operator, purchase_price, selling_price, reward, profit,
 		        COALESCE(notes, ''), COALESCE(sold_by_name, ''), created_at
-		 FROM sim_sales WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM sim_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err == nil {
 		defer saleRows.Close()
 		for saleRows.Next() {
@@ -167,7 +167,7 @@ func (h *SyncHandler) GetSyncState(c *fiber.Ctx) error {
 	cRows, err := h.Pool.Query(ctx,
 		`SELECT id, operator, category, cost_price, selling_price, profit,
 		        COALESCE(sold_by_name, ''), created_at
-		 FROM credit_sales WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM credit_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err == nil {
 		defer cRows.Close()
 		for cRows.Next() {
@@ -202,7 +202,7 @@ func (h *SyncHandler) GetSyncState(c *fiber.Ctx) error {
 		`SELECT id, debtor_name, COALESCE(phone, ''), COALESCE(description, ''), total_amount, paid_amount,
 		        status, due_date, first_due_date, start_date, COALESCE(sale_type, 'cash'),
 		        cost_price, monthly_installment_amount, installment_months_count, COALESCE(notes, ''), created_at
-		 FROM debt_contracts WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC`, uid)
+		 FROM debt_contracts WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC`, uid)
 	if err == nil {
 		defer dRows.Close()
 		for dRows.Next() {
@@ -252,7 +252,7 @@ func (h *SyncHandler) GetSyncState(c *fiber.Ctx) error {
 	debtPayments := make([]fiber.Map, 0)
 	pRows, err := h.Pool.Query(ctx,
 		`SELECT id, contract_id, amount, previous_balance, remaining_amount, COALESCE(note, ''), created_at
-		 FROM debt_payments WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM debt_payments WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err == nil {
 		defer pRows.Close()
 		for pRows.Next() {
@@ -283,7 +283,7 @@ func (h *SyncHandler) GetSyncState(c *fiber.Ctx) error {
 	expenses := make([]fiber.Map, 0)
 	eRows, err := h.Pool.Query(ctx,
 		`SELECT id, title, amount, COALESCE(category, ''), COALESCE(notes, ''), created_at
-		 FROM store_expenses WHERE user_id = $1 ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM store_expenses WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err == nil {
 		defer eRows.Close()
 		for eRows.Next() {

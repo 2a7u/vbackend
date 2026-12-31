@@ -18,6 +18,7 @@ import (
 	"github.com/gofiber/fiber/v2/middleware/recover"
 
 	"venus_backend/internal/appconfig"
+	"venus_backend/internal/backup"
 	"venus_backend/internal/bi"
 	"venus_backend/internal/db"
 	"venus_backend/internal/db/migrations"
@@ -106,8 +107,12 @@ func main() {
 
 	fintechH := handlers.NewFintechHandler(pool, hub, ledgerSvc, fraudEngine, reconcileSvc, vaultMgr, pricingSvc, radarSvc)
 
-	// Financial cron scheduler: daily integrity check, daily reconciliation, daily/monthly close
+	// Automated nightly PostgreSQL backup service (Cloudflare R2 private bucket)
+	backupSvc := backup.NewService(pool)
+
+	// Financial cron scheduler: nightly R2 backup, daily integrity check, daily reconciliation, daily/monthly close
 	cronSched := scheduler.NewScheduler(pool, hub, ledgerSvc, reconcileSvc)
+	cronSched.BackupSvc = backupSvc
 	cronSched.Start(ctx)
 	defer cronSched.Stop()
 
@@ -117,11 +122,7 @@ func main() {
 	}
 
 	adminH := &handlers.AdminHandler{Pool: pool, Hub: hub, LedgerSvc: ledgerSvc, FraudEngine: fraudEngine}
-	if err := adminH.RunOneTimeResets(ctx); err != nil {
-		log.Printf("one-time production reset notice: %v", err)
-	} else {
-		log.Println("one-time production reset verified")
-	}
+	// Automatic startup data resets are permanently disabled to prevent data loss.
 
 	guardSvc := guard.NewService(pool)
 	idemSvc := idem.NewService(pool)
@@ -137,7 +138,7 @@ func main() {
 	simH := &handlers.SimHandler{Pool: pool, Hub: hub}
 	debtsH := &handlers.DebtsHandler{Pool: pool, Hub: hub}
 	ticketsH := &handlers.TicketsHandler{Pool: pool, Hub: hub}
-	backupsH := &handlers.BackupsHandler{Pool: pool, Hub: hub}
+	backupsH := &handlers.BackupsHandler{Pool: pool, Hub: hub, BackupSvc: backupSvc}
 	expensesH := &handlers.ExpensesHandler{Pool: pool, Hub: hub}
 	announcementsH := &handlers.AnnouncementsHandler{Pool: pool, Hub: hub}
 	zainH := &handlers.ZainCashHandler{Pool: pool, Hub: hub, JWTSecret: jwtSecret, LedgerSvc: ledgerSvc, FraudEngine: fraudEngine}
@@ -287,6 +288,8 @@ func main() {
 	admin.Post("/wallet/credit", idempotencyMw, adminH.AdminAdjustWallet)
 	admin.Get("/users/:id/backup", backupsH.Backup)
 	admin.Post("/users/:id/restore", backupsH.Restore)
+	admin.Post("/backups/run-nightly", backupsH.RunNightlyR2)
+	admin.Get("/backups/r2", backupsH.ListR2Backups)
 	admin.Get("/tickets", ticketsH.ListAllTickets)
 	admin.Put("/tickets/:id/reply", ticketsH.ReplyTicket)
 	admin.Post("/announcements", announcementsH.SaveAnnouncement)

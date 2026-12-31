@@ -134,7 +134,20 @@ func TestLoginJWTClaimsAndQueryTokenExportSubscribers(t *testing.T) {
 		t.Fatalf("expected text/csv content type, got %q", ct)
 	}
 
-	// 4. Test POST /api/admin/system/factory-reset -> wipes non-admin subscribers, preserves SuperAdmin, re-seeds plans
+	// 4a. Verify POST /api/admin/system/factory-reset is fail-closed (403) by default
+	blockedReq := httptest.NewRequest(http.MethodPost, "/api/admin/system/factory-reset", nil)
+	blockedReq.Header.Set("Authorization", "Bearer "+loginData.Token)
+	blockedResp, err := app.Test(blockedReq, 5000)
+	if err != nil {
+		t.Fatalf("blocked factory reset request failed: %v", err)
+	}
+	if blockedResp.StatusCode != http.StatusForbidden {
+		raw, _ := io.ReadAll(blockedResp.Body)
+		t.Fatalf("expected 403 Forbidden from /api/admin/system/factory-reset when ALLOW_FACTORY_RESET unset, got %d: %s", blockedResp.StatusCode, string(raw))
+	}
+
+	// 4b. With explicit ALLOW_FACTORY_RESET=true, verify factory reset wipes non-admin subscribers, preserves SuperAdmin, re-seeds plans
+	t.Setenv("ALLOW_FACTORY_RESET", "true")
 	_, _ = pool.Exec(ctx,
 		`INSERT INTO users (email, password_hash, full_name, role, wallet_balance)
 		 VALUES ('dummy_reset_test@venus.iq', 'hash', 'Dummy Sub', 'subscriber', 50000)

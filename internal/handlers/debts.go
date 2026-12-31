@@ -103,7 +103,7 @@ const contractColumns = `id, debtor_name, phone, description, sale_type, cost_pr
 func (h *DebtsHandler) ListDebts(c *fiber.Ctx) error {
 	uid := middleware.UserID(c)
 	rows, err := h.Pool.Query(c.Context(),
-		`SELECT `+contractColumns+` FROM debt_contracts WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC`, uid)
+		`SELECT `+contractColumns+` FROM debt_contracts WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC`, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
@@ -160,11 +160,11 @@ func (h *DebtsHandler) CreateDebt(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "down_payment must be between 0 and total_amount"})
 	}
 	saleType := strings.TrimSpace(req.SaleType)
-	if saleType == "" {
+	if saleType == "" || saleType == "debt" {
 		saleType = "cash"
 	}
 	if saleType != "cash" && saleType != "installment" {
-		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "sale_type must be 'cash' or 'installment'"})
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "sale_type must be 'cash', 'debt', or 'installment'"})
 	}
 
 	firstDue, ok := parseFlexibleDate(deref(req.FirstDueDate))
@@ -255,7 +255,7 @@ func (h *DebtsHandler) UpdateDebt(c *fiber.Ctx) error {
 
 	var total, paid float64
 	err = tx.QueryRow(c.Context(),
-		`SELECT total_amount, paid_amount FROM debt_contracts WHERE id = $1 AND user_id = $2 FOR UPDATE`, id, uid,
+		`SELECT total_amount, paid_amount FROM debt_contracts WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL FOR UPDATE`, id, uid,
 	).Scan(&total, &paid)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "contract not found"})
@@ -285,8 +285,11 @@ func (h *DebtsHandler) UpdateDebt(c *fiber.Ctx) error {
 	}
 	if req.SaleType != nil {
 		v := strings.TrimSpace(*req.SaleType)
+		if v == "debt" {
+			v = "cash"
+		}
 		if v != "cash" && v != "installment" {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "sale_type must be 'cash' or 'installment'"})
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "sale_type must be 'cash', 'debt', or 'installment'"})
 		}
 		add("sale_type", v)
 	}
@@ -385,7 +388,7 @@ func (h *DebtsHandler) UpdateDebt(c *fiber.Ctx) error {
 	return c.JSON(r.toMap())
 }
 
-// DeleteDebt permanently deletes a contract (payments cascade).
+// DeleteDebt soft-deletes a contract and its payments (preserving financial history).
 // R4: bounded deletion (5/day, 24h window for non-admins) + audit archive.
 // DELETE /api/debts/:id
 func (h *DebtsHandler) DeleteDebt(c *fiber.Ctx) error {
@@ -406,7 +409,7 @@ func (h *DebtsHandler) DeleteDebt(c *fiber.Ctx) error {
 	)
 	err = h.Pool.QueryRow(c.Context(),
 		`SELECT debtor_name, phone, description, total_amount, paid_amount, created_at
-		 FROM debt_contracts WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE`, id, uid,
+		 FROM debt_contracts WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, id, uid,
 	).Scan(&debtorName, &phone, &desc, &total, &paid, &createdAt)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "contract not found"})
@@ -417,12 +420,28 @@ func (h *DebtsHandler) DeleteDebt(c *fiber.Ctx) error {
 	if ok, status, msg := checkDeletionGuard(c.Context(), h.Pool, uid, isAdmin, createdAt); !ok {
 		return c.Status(status).JSON(fiber.Map{"error": msg})
 	}
-	res, err := h.Pool.Exec(c.Context(), `DELETE FROM debt_contracts WHERE id = $1 AND user_id = $2`, id, uid)
+	tx, err := h.Pool.Begin(c.Context())
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	defer tx.Rollback(c.Context())
+
+	res, err := tx.Exec(c.Context(),
+		`UPDATE debt_contracts SET is_deleted = TRUE, deleted_at = now()
+		 WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, id, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
 	if res.RowsAffected() == 0 {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "contract not found"})
+	}
+	if _, err := tx.Exec(c.Context(),
+		`UPDATE debt_payments SET is_deleted = TRUE, deleted_at = now()
+		 WHERE contract_id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, id, uid); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
+	}
+	if err := tx.Commit(c.Context()); err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "commit failed"})
 	}
 	email := ""
 	if cl != nil {
@@ -482,7 +501,7 @@ func (h *DebtsHandler) PayDebt(c *fiber.Ctx) error {
 	)
 	err = tx.QueryRow(c.Context(),
 		`SELECT total_amount, paid_amount, status FROM debt_contracts
-		 WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE FOR UPDATE`, id, uid,
+		 WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL FOR UPDATE`, id, uid,
 	).Scan(&total, &paid, &status)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "contract not found"})
@@ -560,7 +579,9 @@ func (h *DebtsHandler) ListPayments(c *fiber.Ctx) error {
 		`SELECT p.id, p.contract_id, p.amount, p.previous_balance, p.remaining_amount, p.note, p.created_at
 		 FROM debt_payments p
 		 JOIN debt_contracts d ON d.id = p.contract_id
-		 WHERE p.contract_id = $1 AND d.user_id = $2 AND d.is_deleted = FALSE ORDER BY p.created_at DESC`, id, uid)
+		 WHERE p.contract_id = $1 AND d.user_id = $2 AND d.is_deleted = FALSE AND d.deleted_at IS NULL
+		   AND p.is_deleted = FALSE AND p.deleted_at IS NULL
+		 ORDER BY p.created_at DESC`, id, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}

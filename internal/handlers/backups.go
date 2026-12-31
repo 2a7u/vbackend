@@ -8,13 +8,57 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"venus_backend/internal/backup"
 )
 
 // BackupsHandler implements admin cloud backup & restore of a subscriber's
-// full data snapshot. All reads/writes are scoped to the target user_id.
+// full data snapshot, plus automated/manual full-DB R2 backups.
 type BackupsHandler struct {
-	Pool *pgxpool.Pool
-	Hub  *WSHub
+	Pool      *pgxpool.Pool
+	Hub       *WSHub
+	BackupSvc *backup.Service
+}
+
+// RunNightlyR2 triggers an immediate gzipped full PostgreSQL snapshot upload to private R2.
+// POST /api/admin/backups/run-nightly
+func (h *BackupsHandler) RunNightlyR2(c *fiber.Ctx) error {
+	if h.BackupSvc == nil {
+		h.BackupSvc = backup.NewService(h.Pool)
+	}
+	if !h.BackupSvc.IsConfigured() {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+			"error": "خدمة النسخ الاحتياطي الليلي R2 غير مهيأة بعد",
+		})
+	}
+	res, err := h.BackupSvc.RunNightly(c.Context(), time.Now(), "admin_manual_trigger")
+	if err != nil {
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			"error": "فشل تنفيذ النسخ الاحتياطي الليلي: " + err.Error(),
+		})
+	}
+	return c.JSON(res)
+}
+
+// ListR2Backups lists snapshots currently stored in the private R2 backup bucket.
+// GET /api/admin/backups/r2
+func (h *BackupsHandler) ListR2Backups(c *fiber.Ctx) error {
+	if h.BackupSvc == nil {
+		h.BackupSvc = backup.NewService(h.Pool)
+	}
+	if !h.BackupSvc.IsConfigured() {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+			"error": "خدمة النسخ الاحتياطي الليلي R2 غير مهيأة بعد",
+		})
+	}
+	raw, err := h.BackupSvc.ListRemoteBackups(c.Context())
+	if err != nil {
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{
+			"error": "تعذر جلب قائمة النسخ الاحتياطية: " + err.Error(),
+		})
+	}
+	c.Set(fiber.HeaderContentType, fiber.MIMEApplicationJSON)
+	return c.Send(raw)
 }
 
 // backupTables maps table name -> ordered column list used for snapshot and restore.
@@ -23,11 +67,11 @@ var backupTables = []struct {
 	Columns string
 }{
 	{"sim_inventory", "id, barcode, operator, batch_name, phone_number, purchase_price, selling_price, reward, status, created_at, sold_at"},
-	{"sim_sales", "id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, client_request_id, is_deleted, created_at"},
-	{"credit_sales", "id, operator, category, cost_price, selling_price, sold_by_name, client_request_id, is_deleted, created_at"},
-	{"debt_contracts", "id, debtor_name, phone, description, sale_type, cost_price, total_amount, paid_amount, status, due_date, monthly_installment_amount, installment_months_count, start_date, first_due_date, notes, last_whatsapp_reminder_at, is_deleted, created_at"},
-	{"debt_payments", "id, contract_id, amount, previous_balance, remaining_amount, note, created_at"},
-	{"store_expenses", "id, title, amount, category, notes, created_at"},
+	{"sim_sales", "id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, client_request_id, is_deleted, deleted_at, created_at"},
+	{"credit_sales", "id, operator, category, cost_price, selling_price, sold_by_name, client_request_id, is_deleted, deleted_at, created_at"},
+	{"debt_contracts", "id, debtor_name, phone, description, sale_type, cost_price, total_amount, paid_amount, status, due_date, monthly_installment_amount, installment_months_count, start_date, first_due_date, notes, last_whatsapp_reminder_at, is_deleted, deleted_at, created_at"},
+	{"debt_payments", "id, contract_id, amount, previous_balance, remaining_amount, note, is_deleted, deleted_at, created_at"},
+	{"store_expenses", "id, title, amount, category, notes, is_deleted, deleted_at, created_at"},
 	{"support_tickets", "id, store_name, contact_phone, subject, message, priority, status, reply, replied_at, created_at"},
 	{"announcements", "id, title, body, image_url, target_audience, is_active, created_at, updated_at"},
 }

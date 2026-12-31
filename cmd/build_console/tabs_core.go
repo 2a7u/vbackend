@@ -10,14 +10,14 @@ func GetTabsCore() string {
               <h2 class="text-xl font-black text-[#0F172A]">لوحة المتابعة اللحظية</h2>
               <p class="text-xs text-[#475569] mt-0.5">إحصائيات المشتركين والمحافظ ومخزون خزنة البطاقات الرقمية</p>
             </div>
-            <button onclick="loadStats()" class="px-3.5 py-2 bg-white hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition">
-              <span class="text-[#2EC4B6]">` + LucideIcon("refresh-cw", "w-4 h-4") + `</span><span>تحديث البيانات</span>
+            <button onclick="loadStats()" class="px-3.5 py-2 bg-white hover:bg-[#E8F1F8]/40 border border-slate-200 text-[#0F172A] rounded-xl font-bold text-xs shadow-sm flex items-center justify-center gap-2 transition">
+              <span class="text-[#031A31]">` + LucideIcon("refresh-cw", "w-4 h-4") + `</span><span>تحديث البيانات</span>
             </button>
           </div>
 
-          <div id="low-stock-banner" class="hidden p-4 rounded-3xl bg-[#FFBF69]/20 border border-[#FF9F1C]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div id="low-stock-banner" class="hidden p-4 rounded-3xl bg-[#8BB9D9]/20 border border-[#D62935]/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-[#FFBF69]/40 text-[#B45309] flex items-center justify-center flex-shrink-0">
+              <div class="w-10 h-10 rounded-2xl bg-[#8BB9D9]/40 text-[#B45309] flex items-center justify-center flex-shrink-0">
                 ` + LucideIcon("alert-triangle", "w-5 h-5") + `
               </div>
               <div>
@@ -25,7 +25,7 @@ func GetTabsCore() string {
                 <p id="low-stock-details" class="text-xs text-[#475569] mt-0.5 font-bold">...</p>
               </div>
             </div>
-            <button onclick="switchTab('cards')" class="px-4 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl text-xs font-bold shadow-sm transition flex-shrink-0">
+            <button onclick="switchTab('cards')" class="px-4 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl text-xs font-bold shadow-sm transition flex-shrink-0">
               رفع أكواد جديدة
             </button>
           </div>
@@ -34,7 +34,7 @@ func GetTabsCore() string {
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[#475569] text-xs font-bold">إجمالي المشتركين</span>
-                <span class="w-9 h-9 rounded-xl bg-[#CBF3F0]/60 text-[#1FA396] flex items-center justify-center">` + LucideIcon("users", "w-[18px] h-[18px]") + `</span>
+                <span class="w-9 h-9 rounded-xl bg-[#E8F1F8]/60 text-[#072B4F] flex items-center justify-center">` + LucideIcon("users", "w-[18px] h-[18px]") + `</span>
               </div>
               <div class="text-2xl font-black text-[#0F172A]" id="stat-total-users">0</div>
               <div class="text-[11px] font-bold text-slate-400" id="stat-codes-avail">0 كود تفعيل متاح</div>
@@ -42,26 +42,26 @@ func GetTabsCore() string {
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[#475569] text-xs font-bold">الاشتراكات الفعالة</span>
-                <span class="w-9 h-9 rounded-xl bg-[#CBF3F0]/60 text-[#2EC4B6] flex items-center justify-center">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
+                <span class="w-9 h-9 rounded-xl bg-[#E8F1F8]/60 text-[#031A31] flex items-center justify-center">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
               </div>
-              <div class="text-2xl font-black text-[#2EC4B6]" id="stat-active-subs">0</div>
-              <div class="text-[11px] font-bold text-[#1FA396]" id="stat-vault-avail">0 بطاقة جاهزة للبيع</div>
+              <div class="text-2xl font-black text-[#031A31]" id="stat-active-subs">0</div>
+              <div class="text-[11px] font-bold text-[#072B4F]" id="stat-vault-avail">0 بطاقة جاهزة للبيع</div>
             </div>
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[#475569] text-xs font-bold">إجمالي أرصدة المحافظ</span>
-                <span class="w-9 h-9 rounded-xl bg-[#CBF3F0]/60 text-[#1FA396] flex items-center justify-center">` + LucideIcon("wallet", "w-[18px] h-[18px]") + `</span>
+                <span class="w-9 h-9 rounded-xl bg-[#E8F1F8]/60 text-[#072B4F] flex items-center justify-center">` + LucideIcon("wallet", "w-[18px] h-[18px]") + `</span>
               </div>
-              <div class="text-2xl font-black text-[#1FA396]" id="stat-total-balance">0 د.ع</div>
+              <div class="text-2xl font-black text-[#072B4F]" id="stat-total-balance">0 د.ع</div>
               <div class="text-[11px] font-bold text-slate-400">أرصدة المشتركين والوكلاء فقط</div>
             </div>
             <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-1.5">
               <div class="flex items-center justify-between">
                 <span class="text-[#475569] text-xs font-bold">مدفوعات زين كاش والبطاقات</span>
-                <span class="w-9 h-9 rounded-xl bg-[#FFBF69]/25 text-[#FF9F1C] flex items-center justify-center">` + LucideIcon("trending-up", "w-[18px] h-[18px]") + `</span>
+                <span class="w-9 h-9 rounded-xl bg-[#8BB9D9]/25 text-[#D62935] flex items-center justify-center">` + LucideIcon("trending-up", "w-[18px] h-[18px]") + `</span>
               </div>
               <div class="text-2xl font-black text-[#D97706]" id="stat-zaincash-today">0 د.ع</div>
-              <div class="text-[11px] font-bold text-[#1FA396]" id="stat-sales-profit">أرباح المبيعات: 0 د.ع</div>
+              <div class="text-[11px] font-bold text-[#072B4F]" id="stat-sales-profit">أرباح المبيعات: 0 د.ع</div>
             </div>
           </div>
         </section>
@@ -76,13 +76,13 @@ func GetTabsCore() string {
               <p class="text-xs text-[#475569] mt-0.5">البحث الفوري، ملف المشترك الشامل، المحفظة، الاشتراك، والتحكم بالجهاز</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="exportSubscribersCSV()" class="px-3.5 py-2 bg-[#CBF3F0]/55 hover:bg-[#CBF3F0] text-[#0F766E] border border-[#2EC4B6]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="exportSubscribersCSV()" class="px-3.5 py-2 bg-[#E8F1F8]/55 hover:bg-[#E8F1F8] text-[#0F766E] border border-[#031A31]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 ` + LucideIcon("file-spreadsheet", "w-[18px] h-[18px]") + `<span>تصدير البيانات</span>
               </button>
-              <button onclick="openBulkActionModal()" class="px-3.5 py-2 bg-[#FFBF69]/25 hover:bg-[#FFBF69]/45 text-[#0F172A] border border-[#FFBF69] rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="openBulkActionModal()" class="px-3.5 py-2 bg-[#8BB9D9]/25 hover:bg-[#8BB9D9]/45 text-[#0F172A] border border-[#8BB9D9] rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 <span class="text-[#D97706]">` + LucideIcon("layers", "w-[18px] h-[18px]") + `</span><span>إجراء جماعي</span>
               </button>
-              <button onclick="openAddUserModal()" class="px-4 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl font-bold text-xs shadow-md shadow-[#FF9F1C]/20 flex items-center gap-2 transition active:scale-[0.99]">
+              <button onclick="openAddUserModal()" class="px-4 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl font-bold text-xs shadow-md shadow-[#D62935]/20 flex items-center gap-2 transition active:scale-[0.99]">
                 ` + LucideIcon("user-plus", "w-[18px] h-[18px]") + `<span>إضافة مشترك</span>
               </button>
             </div>
@@ -91,13 +91,13 @@ func GetTabsCore() string {
           <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 bg-white p-3.5 rounded-3xl border border-slate-200/80 shadow-sm">
             <div class="relative flex-1">
               <span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">` + LucideIcon("search", "w-4 h-4") + `</span>
-              <input type="text" id="user-search" oninput="renderUsersTable()" placeholder="ابحث بالاسم، المتجر، البريد، أو الهاتف..." class="w-full pr-10 pl-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#2EC4B6] focus:ring-2 focus:ring-[#CBF3F0]">
+              <input type="text" id="user-search" oninput="renderUsersTable()" placeholder="ابحث بالاسم، المتجر، البريد، أو الهاتف..." class="w-full pr-10 pl-4 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#031A31] focus:ring-2 focus:ring-[#E8F1F8]">
             </div>
             <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 md:pb-0">
-              <button onclick="setUserFilter('all')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#2EC4B6] text-white shadow-sm transition" data-filter="all">الكل</button>
-              <button onclick="setUserFilter('active')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#CBF3F0]/50 transition" data-filter="active">نشط</button>
-              <button onclick="setUserFilter('expired')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#CBF3F0]/50 transition" data-filter="expired">منتهي</button>
-              <button onclick="setUserFilter('pending')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#CBF3F0]/50 transition" data-filter="pending">بانتظار التفعيل</button>
+              <button onclick="setUserFilter('all')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[#031A31] text-white shadow-sm transition" data-filter="all">الكل</button>
+              <button onclick="setUserFilter('active')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#E8F1F8]/50 transition" data-filter="active">نشط</button>
+              <button onclick="setUserFilter('expired')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#E8F1F8]/50 transition" data-filter="expired">منتهي</button>
+              <button onclick="setUserFilter('pending')" class="user-filter-btn whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl text-xs font-bold text-[#475569] bg-slate-50 hover:bg-[#E8F1F8]/50 transition" data-filter="pending">بانتظار التفعيل</button>
             </div>
           </div>
 
@@ -142,10 +142,10 @@ func GetTabsCore() string {
               <p class="text-xs text-[#475569] mt-0.5">تعديل أسعار وتخفيضات الباقات السحابية وتوليد أكواد التفعيل الفورية</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="exportCodesCSV()" class="px-3.5 py-2 bg-[#CBF3F0]/55 hover:bg-[#CBF3F0] text-[#0F766E] border border-[#2EC4B6]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="exportCodesCSV()" class="px-3.5 py-2 bg-[#E8F1F8]/55 hover:bg-[#E8F1F8] text-[#0F766E] border border-[#031A31]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 ` + LucideIcon("file-spreadsheet", "w-[18px] h-[18px]") + `<span>تصدير البيانات</span>
               </button>
-              <button onclick="openGenerateCodesModal()" class="px-4 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl font-bold text-xs shadow-md shadow-[#FF9F1C]/20 flex items-center gap-2 transition active:scale-[0.99]">
+              <button onclick="openGenerateCodesModal()" class="px-4 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl font-bold text-xs shadow-md shadow-[#D62935]/20 flex items-center gap-2 transition active:scale-[0.99]">
                 ` + LucideIcon("sparkles", "w-[18px] h-[18px]") + `<span>توليد أكواد جديدة</span>
               </button>
             </div>
@@ -154,10 +154,10 @@ func GetTabsCore() string {
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-3">
               <h3 class="text-sm font-black text-[#0F172A] flex items-center gap-2">
-                <span class="text-[#FF9F1C]">` + LucideIcon("crown", "w-[18px] h-[18px]") + `</span>
+                <span class="text-[#D62935]">` + LucideIcon("crown", "w-[18px] h-[18px]") + `</span>
                 <span>إدارة أسعار وخصومات الباقات</span>
               </h3>
-              <button onclick="saveSubscriptionPlans()" id="btn-save-plans" class="px-4 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
+              <button onclick="saveSubscriptionPlans()" id="btn-save-plans" class="px-4 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl font-bold text-xs shadow-sm transition flex items-center gap-1.5">
                 ` + LucideIcon("save", "w-4 h-4") + `<span>حفظ الباقات</span>
               </button>
             </div>

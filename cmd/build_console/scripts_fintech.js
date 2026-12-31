@@ -85,14 +85,14 @@
           if (mobileCards) {
             mobileCards.innerHTML = data.map(tx => {
               const purposeBadge = tx.purpose === 'subscription'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/25 text-[#0F172A]">تفعيل باقة</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">شحن محفظة</span>';
-              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/60 text-[#1FA396]' : 'bg-[#FFBF69]/25 text-[#B45309]';
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#8BB9D9]/25 text-[#0F172A]">تفعيل باقة</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8] text-[#0F766E]">شحن محفظة</span>';
+              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#E8F1F8]/60 text-[#072B4F]' : 'bg-[#8BB9D9]/25 text-[#B45309]';
               return `
                 <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-2">
                   <div class="flex items-center justify-between gap-2">
                     <span class="font-black text-xs text-[#0F172A]">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</span>
-                    <span class="font-black text-sm text-[#1FA396]">${formatIQD(tx.amount)}</span>
+                    <span class="font-black text-sm text-[#072B4F]">${formatIQD(tx.amount)}</span>
                   </div>
                   <div class="flex items-center justify-between text-[10px]">
                     ${purposeBadge}
@@ -106,15 +106,15 @@
           if (tbody) {
             tbody.innerHTML = data.map(tx => {
               const purposeBadge = tx.purpose === 'subscription'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#FFBF69]/25 text-[#0F172A]">تفعيل باقة</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/70 text-[#0F766E]">شحن محفظة</span>';
-              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#CBF3F0]/60 text-[#1FA396]' : 'bg-[#FFBF69]/25 text-[#B45309]';
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#8BB9D9]/25 text-[#0F172A]">تفعيل باقة</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/70 text-[#0F766E]">شحن محفظة</span>';
+              const statusColor = tx.status === 'SUCCESS' ? 'bg-[#E8F1F8]/60 text-[#072B4F]' : 'bg-[#8BB9D9]/25 text-[#B45309]';
               return `
                 <tr class="hover:bg-slate-50 transition">
                   <td class="py-3 px-3 font-mono font-bold text-[#475569]">#${tx.id}</td>
                   <td class="py-3 px-3 font-bold text-[#0F172A]">${escapeHtml(tx.store_name || tx.email || 'مشترك')}</td>
                   <td class="py-3 px-3">${purposeBadge}</td>
-                  <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(tx.amount)}</td>
+                  <td class="py-3 px-3 font-black text-[#072B4F]">${formatIQD(tx.amount)}</td>
                   <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${statusColor}">${escapeHtml(tx.status === 'SUCCESS' ? 'مكتملة' : tx.status)}</span></td>
                   <td class="py-3 px-3 font-mono text-[11px] text-[#475569]" dir="ltr" style="text-align:right">${escapeHtml(tx.transaction_id || tx.order_id || '—')}</td>
                   <td class="py-3 px-3 text-[11px] text-slate-400">${formatBaghdad(tx.created_at)}</td>
@@ -147,10 +147,10 @@
               <div class="p-3.5 rounded-2xl bg-slate-50/70 border border-slate-200/80 space-y-1.5">
                 <div class="flex items-center justify-between">
                   <span class="font-black text-xs text-[#0F172A]">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0] text-[#0F766E]">${escapeHtml(entry.ref_type)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8] text-[#0F766E]">${escapeHtml(entry.ref_type)}</span>
                 </div>
                 <div class="flex items-center justify-between text-xs font-black">
-                  <span class="${entry.credit > 0 ? 'text-[#1FA396]' : 'text-[#EF4444]'}">${entry.credit > 0 ? '+' + formatIQD(entry.credit) : '-' + formatIQD(entry.debit)}</span>
+                  <span class="${entry.credit > 0 ? 'text-[#072B4F]' : 'text-[#EF4444]'}">${entry.credit > 0 ? '+' + formatIQD(entry.credit) : '-' + formatIQD(entry.debit)}</span>
                   <span class="text-[#0F172A]">الرصيد: ${formatIQD(entry.balance_after)}</span>
                 </div>
                 <div class="text-[10px] text-slate-400">${formatBaghdad(entry.created_at)}</div>
@@ -163,9 +163,9 @@
                 <td class="py-3 px-3 font-mono font-bold text-[#475569]">#${entry.id}<span class="text-[10px] text-slate-400 block">${escapeHtml(entry.tx_id || '')}</span></td>
                 <td class="py-3 px-3 font-bold text-[#0F172A]">${escapeHtml(entry.account_name || 'حساب #' + entry.account_id)}</td>
                 <td class="py-3 px-3 font-black text-[#EF4444]">${entry.debit > 0 ? formatIQD(entry.debit) : '—'}</td>
-                <td class="py-3 px-3 font-black text-[#1FA396]">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
+                <td class="py-3 px-3 font-black text-[#072B4F]">${entry.credit > 0 ? formatIQD(entry.credit) : '—'}</td>
                 <td class="py-3 px-3 font-black text-[#0F172A]">${formatIQD(entry.balance_after)}</td>
-                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-[#0F766E]">${escapeHtml(entry.ref_type)}</span></td>
+                <td class="py-3 px-3"><span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/60 text-[#0F766E]">${escapeHtml(entry.ref_type)}</span></td>
                 <td class="py-3 px-3 text-slate-400 text-[11px]">${formatBaghdad(entry.created_at)}</td>
                 <td class="py-3 px-3 font-mono text-[10px] text-slate-400 truncate max-w-xs" dir="ltr" title="${escapeHtml(entry.hash || '')}">${entry.hash ? escapeHtml(entry.hash.substring(0, 16)) + '...' : '—'}</td>
               </tr>
@@ -195,7 +195,7 @@
           desc.className = 'text-xs text-rose-700 mt-0.5';
           desc.innerText = 'يرجى مراجعة القيود وتشغيل المطابقة الفورية.';
         } else {
-          card.className = 'p-4 rounded-3xl bg-[#CBF3F0]/50 border border-[#2EC4B6]/40 flex flex-col md:flex-row md:items-center justify-between gap-4';
+          card.className = 'p-4 rounded-3xl bg-[#E8F1F8]/50 border border-[#031A31]/40 flex flex-col md:flex-row md:items-center justify-between gap-4';
           title.className = 'font-black text-sm text-slate-900';
           title.innerText = 'سلاسل السجل المالي سليمة 100% ومطابقة محاسبياً';
           desc.className = 'text-xs text-[#0F766E] mt-0.5';
@@ -242,8 +242,8 @@
                   <div class="font-bold text-slate-800">${escapeHtml(a.store_name || a.full_name || a.email)}</div>
                   <div class="text-[10px] text-slate-400 font-mono">${escapeHtml(a.email)}</div>
                 </td>
-                <td class="py-3 px-3 font-black ${a.wallet_balance < 0 ? 'text-rose-600' : 'text-[#1FA396]'}">${formatIQD(a.wallet_balance)}</td>
-                <td class="py-3 px-3 font-black text-[#1FA396]">${formatIQD(a.credit_limit || 0)}</td>
+                <td class="py-3 px-3 font-black ${a.wallet_balance < 0 ? 'text-rose-600' : 'text-[#072B4F]'}">${formatIQD(a.wallet_balance)}</td>
+                <td class="py-3 px-3 font-black text-[#072B4F]">${formatIQD(a.credit_limit || 0)}</td>
                 <td class="py-3 px-3 font-black text-slate-800">${formatIQD(avail)}</td>
                 <td class="py-3 px-3 font-black text-rose-600">${formatIQD(debt)}</td>
                 <td class="py-3 px-3 text-center">
@@ -318,7 +318,7 @@
         body.innerHTML = `
           <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 grid grid-cols-3 gap-2 text-center">
             <div><span class="text-slate-400 block text-[10px]">الرصيد الحالي</span><span class="font-black text-slate-800">${formatIQD(stmtBal)}</span></div>
-            <div><span class="text-slate-400 block text-[10px]">مجموع الإيداعات</span><span class="font-black text-[#1FA396]">${formatIQD(data.total_credits || 0)}</span></div>
+            <div><span class="text-slate-400 block text-[10px]">مجموع الإيداعات</span><span class="font-black text-[#072B4F]">${formatIQD(data.total_credits || 0)}</span></div>
             <div><span class="text-slate-400 block text-[10px]">مجموع السحوبات</span><span class="font-black text-rose-600">${formatIQD(data.total_debits || 0)}</span></div>
           </div>
           <table class="w-full text-right border-collapse text-[11px] mt-2">
@@ -332,7 +332,7 @@
                 <tr class="border-b border-slate-100">
                   <td class="p-2 font-mono">#${e.id}</td>
                   <td class="p-2 font-bold text-rose-600">${e.debit > 0 ? formatIQD(e.debit) : '—'}</td>
-                  <td class="p-2 font-bold text-[#1FA396]">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
+                  <td class="p-2 font-bold text-[#072B4F]">${e.credit > 0 ? formatIQD(e.credit) : '—'}</td>
                   <td class="p-2 font-black text-slate-800">${formatIQD(e.balance_after)}</td>
                   <td class="p-2">${escapeHtml(e.ref_type)}</td>
                   <td class="p-2 text-slate-500">${formatBaghdad(e.created_at)}</td>
@@ -394,16 +394,16 @@
                 <div class="bg-white p-5 rounded-3xl border border-slate-200/80 shadow-sm space-y-3">
                   <div class="flex items-center justify-between">
                     <div class="font-black text-sm text-slate-800">${escapeHtml(c.title)}</div>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">${escapeHtml(c.category || 'عام')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/60 text-brand">${escapeHtml(c.category || 'عام')}</span>
                   </div>
                   <div class="p-3 bg-slate-50 rounded-2xl flex items-center justify-between text-xs">
-                    <div><span class="text-slate-400 block text-[10px]">سعر البيع</span><span class="font-black text-[#1FA396]">${formatIQD(c.sell_price)}</span></div>
+                    <div><span class="text-slate-400 block text-[10px]">سعر البيع</span><span class="font-black text-[#072B4F]">${formatIQD(c.sell_price)}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">التكلفة</span><span class="font-black text-slate-600">${formatIQD(c.buy_price)}</span></div>
                     <div><span class="text-slate-400 block text-[10px]">بالمخزن</span><span class="font-black ${availCount < 5 ? 'text-rose-600' : 'text-brand'}">${availCount}</span></div>
                   </div>
                   <div class="flex items-center justify-between gap-2 pt-1">
                     <button onclick="openEditCardModal(${c.id})" class="flex-1 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-[11px] font-bold">تعديل</button>
-                    <button onclick="openUploadForCard(${c.id})" class="flex-1 py-1.5 bg-[#CBF3F0]/55 hover:bg-[#CBF3F0] text-[#0F766E] rounded-xl text-[11px] font-bold">رفع أكواد</button>
+                    <button onclick="openUploadForCard(${c.id})" class="flex-1 py-1.5 bg-[#E8F1F8]/55 hover:bg-[#E8F1F8] text-[#0F766E] rounded-xl text-[11px] font-bold">رفع أكواد</button>
                     <button onclick="deleteDigitalCard(${c.id}, '${escapeHtml(c.title)}')" title="حذف" class="p-1.5 bg-rose-50 hover:bg-rose-100 text-[#EF4444] rounded-xl transition">${lucideIcon('trash-2', 'w-4 h-4')}</button>
                   </div>
                 </div>
@@ -421,8 +421,8 @@
                 <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${escapeHtml(v.voucher_id)}</td>
                 <td class="py-2.5 px-3 text-slate-600">${escapeHtml(v.brand_id)}</td>
                 <td class="py-2.5 px-3 font-mono text-[11px] text-slate-500">${escapeHtml(v.serial_number)}</td>
-                <td class="py-2.5 px-3 text-[11px] font-bold">${formatIQD(v.cost_price)} / <span class="text-[#1FA396]">${formatIQD(v.selling_price)}</span></td>
-                <td class="py-2.5 px-3">${v.is_sold ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">مباع</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">متاح</span>'}</td>
+                <td class="py-2.5 px-3 text-[11px] font-bold">${formatIQD(v.cost_price)} / <span class="text-[#072B4F]">${formatIQD(v.selling_price)}</span></td>
+                <td class="py-2.5 px-3">${v.is_sold ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-100 text-slate-500">مباع</span>' : '<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/55 text-[#072B4F]">متاح</span>'}</td>
                 <td class="py-2.5 px-3 text-[11px] text-slate-400">${formatBaghdad(v.created_at)}</td>
               </tr>
             `).join('');

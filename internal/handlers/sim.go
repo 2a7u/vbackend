@@ -174,7 +174,7 @@ func (h *SimHandler) SellSim(c *fiber.Ctx) error {
 		var createdAt time.Time
 		err := h.Pool.QueryRow(c.Context(),
 			`SELECT id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes, created_at
-			 FROM sim_sales WHERE user_id = $1 AND client_request_id = $2 AND is_deleted = FALSE`,
+			 FROM sim_sales WHERE user_id = $1 AND client_request_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`,
 			uid, req.ClientRequestID,
 		).Scan(&saleID, &simID, &barcode, &operator, &purchasePrice, &sellingPrice, &reward, &profit, &notes, &createdAt)
 		if err == nil {
@@ -307,7 +307,7 @@ func (h *SimHandler) ListSales(c *fiber.Ctx) error {
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, sim_id, barcode, operator, purchase_price, selling_price, reward, profit, notes,
 		        sim_cost, added_credit_cost, activation_reward, monthly_commission, sold_by_name, created_at
-		 FROM sim_sales WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM sim_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
@@ -418,7 +418,7 @@ func (h *SimHandler) DeleteSale(c *fiber.Ctx) error {
 	)
 	err := h.Pool.QueryRow(c.Context(),
 		`SELECT id, barcode, operator, purchase_price, selling_price, profit, created_at FROM sim_sales
-		 WHERE user_id = $1 AND is_deleted = FALSE AND (id::text = $2 OR barcode = $2)`, uid, raw,
+		 WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL AND (id::text = $2 OR barcode = $2)`, uid, raw,
 	).Scan(&saleID, &barcode, &operator, &purchasePrice, &sellingPrice, &profit, &createdAt)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "sale not found"})
@@ -430,7 +430,7 @@ func (h *SimHandler) DeleteSale(c *fiber.Ctx) error {
 		return c.Status(status).JSON(fiber.Map{"error": msg})
 	}
 	res, err := h.Pool.Exec(c.Context(),
-		`UPDATE sim_sales SET is_deleted = TRUE WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE`, saleID, uid)
+		`UPDATE sim_sales SET is_deleted = TRUE, deleted_at = now() WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, saleID, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
@@ -480,7 +480,7 @@ func (h *SimHandler) AddCreditSale(c *fiber.Ctx) error {
 		var createdAt time.Time
 		err := h.Pool.QueryRow(c.Context(),
 			`SELECT id, profit, created_at FROM credit_sales
-			 WHERE user_id = $1 AND client_request_id = $2 AND is_deleted = FALSE`,
+			 WHERE user_id = $1 AND client_request_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`,
 			uid, req.ClientRequestID,
 		).Scan(&id, &profit, &createdAt)
 		if err == nil {
@@ -524,7 +524,7 @@ func (h *SimHandler) ListCreditSales(c *fiber.Ctx) error {
 	uid := middleware.UserID(c)
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, operator, category, cost_price, selling_price, profit, sold_by_name, created_at
-		 FROM credit_sales WHERE user_id = $1 AND is_deleted = FALSE ORDER BY created_at DESC LIMIT 500`, uid)
+		 FROM credit_sales WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 500`, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
@@ -573,7 +573,7 @@ func (h *SimHandler) DeleteCreditSale(c *fiber.Ctx) error {
 	)
 	err := h.Pool.QueryRow(c.Context(),
 		`SELECT id, operator, category, cost_price, selling_price, profit, created_at FROM credit_sales
-		 WHERE user_id = $1 AND is_deleted = FALSE AND id::text = $2`, uid, raw,
+		 WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL AND id::text = $2`, uid, raw,
 	).Scan(&saleID, &operator, &category, &costPrice, &sellingPrice, &profit, &createdAt)
 	if err == pgx.ErrNoRows {
 		return c.Status(fiber.StatusNotFound).JSON(fiber.Map{"error": "credit sale not found"})
@@ -585,7 +585,7 @@ func (h *SimHandler) DeleteCreditSale(c *fiber.Ctx) error {
 		return c.Status(status).JSON(fiber.Map{"error": msg})
 	}
 	res, err := h.Pool.Exec(c.Context(),
-		`UPDATE credit_sales SET is_deleted = TRUE WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE`, saleID, uid)
+		`UPDATE credit_sales SET is_deleted = TRUE, deleted_at = now() WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, saleID, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}

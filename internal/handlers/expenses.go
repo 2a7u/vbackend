@@ -22,7 +22,7 @@ func (h *ExpensesHandler) ListExpenses(c *fiber.Ctx) error {
 	uid := middleware.UserID(c)
 	rows, err := h.Pool.Query(c.Context(),
 		`SELECT id, title, amount, category, notes, created_at
-		 FROM store_expenses WHERE user_id = $1 ORDER BY created_at DESC LIMIT 1000`, uid)
+		 FROM store_expenses WHERE user_id = $1 AND is_deleted = FALSE AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1000`, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}
@@ -88,7 +88,7 @@ func (h *ExpensesHandler) AddExpense(c *fiber.Ctx) error {
 	})
 }
 
-// DeleteExpense permanently removes an expense owned by the caller.
+// DeleteExpense soft-deletes an expense owned by the caller (preserving auditability).
 // DELETE /api/expenses/:id
 func (h *ExpensesHandler) DeleteExpense(c *fiber.Ctx) error {
 	uid := middleware.UserID(c)
@@ -96,7 +96,9 @@ func (h *ExpensesHandler) DeleteExpense(c *fiber.Ctx) error {
 	if err != nil || id <= 0 {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid id"})
 	}
-	res, err := h.Pool.Exec(c.Context(), `DELETE FROM store_expenses WHERE id = $1 AND user_id = $2`, id, uid)
+	res, err := h.Pool.Exec(c.Context(),
+		`UPDATE store_expenses SET is_deleted = TRUE, deleted_at = now()
+		 WHERE id = $1 AND user_id = $2 AND is_deleted = FALSE AND deleted_at IS NULL`, id, uid)
 	if err != nil {
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "database error"})
 	}

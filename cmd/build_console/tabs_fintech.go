@@ -11,10 +11,10 @@ func GetTabsFintech() string {
               <p class="text-xs text-[#475569] mt-0.5">حركات بوابة زين كاش، التغذية اليدوية، دفتر الأستاذ المزدوج، وسقوف الائتمان</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="openQuickWalletAdjust()" class="px-3.5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="openQuickWalletAdjust()" class="px-3.5 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 ` + LucideIcon("plus-minus", "w-4 h-4") + `<span>تعديل رصيد مشترك</span>
               </button>
-              <button onclick="triggerIntegrityCheck()" id="btn-verify-integrity" class="px-3.5 py-2 bg-[#CBF3F0]/60 hover:bg-[#CBF3F0] text-[#0F766E] border border-[#2EC4B6]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="triggerIntegrityCheck()" id="btn-verify-integrity" class="px-3.5 py-2 bg-[#E8F1F8]/60 hover:bg-[#E8F1F8] text-[#0F766E] border border-[#031A31]/40 rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 ` + LucideIcon("fingerprint", "w-4 h-4") + `<span>فحص سلامة السلسلة</span>
               </button>
               <button onclick="openSetCreditLimitModal()" class="px-3.5 py-2 bg-[#0F172A] hover:bg-slate-800 text-white rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
@@ -23,9 +23,9 @@ func GetTabsFintech() string {
             </div>
           </div>
 
-          <div id="integrity-status-card" class="p-4 rounded-3xl bg-[#CBF3F0]/50 border border-[#2EC4B6]/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div id="integrity-status-card" class="p-4 rounded-3xl bg-[#E8F1F8]/50 border border-[#031A31]/40 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-[#CBF3F0] text-[#0F766E] flex items-center justify-center flex-shrink-0">
+              <div class="w-10 h-10 rounded-2xl bg-[#E8F1F8] text-[#0F766E] flex items-center justify-center flex-shrink-0">
                 ` + LucideIcon("shield-check", "w-5 h-5") + `
               </div>
               <div>
@@ -40,11 +40,11 @@ func GetTabsFintech() string {
 
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-center gap-2 text-xs font-black text-[#0F172A]">
-              <span class="text-[#2EC4B6]">` + LucideIcon("receipt-text", "w-[18px] h-[18px]") + `</span>
+              <span class="text-[#031A31]">` + LucideIcon("receipt-text", "w-[18px] h-[18px]") + `</span>
               <span>استخراج كشف حساب تفصيلي (طباعة / واتساب):</span>
             </div>
             <div class="flex items-center gap-2 flex-1 max-w-md">
-              <select id="statement-user-select" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#2EC4B6]"></select>
+              <select id="statement-user-select" class="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-[#0F172A] outline-none focus:border-[#031A31]"></select>
               <button onclick="generateAccountStatement()" class="px-4 py-2 bg-[#0F172A] hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition flex-shrink-0">عرض الكشف</button>
             </div>
           </div>
@@ -96,7 +96,7 @@ func GetTabsFintech() string {
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-4 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-black text-[#0F172A]">دفتر الأستاذ المزدوج</h3>
-              <button onclick="loadLedgerEntries()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl text-xs font-bold transition">تحديث القيود</button>
+              <button onclick="loadLedgerEntries()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#E8F1F8]/40 border border-slate-200 text-[#0F172A] rounded-xl text-xs font-bold transition">تحديث القيود</button>
             </div>
             <div id="ledger-mobile-cards" class="md:hidden space-y-3"></div>
             <div class="hidden md:block overflow-x-auto">
@@ -131,13 +131,13 @@ func GetTabsFintech() string {
               <p class="text-xs text-[#475569] mt-0.5">كتالوج البطاقات، تسعير الفئات الخاصة، ورفع الأكواد بتشفير عالي الأمان</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button onclick="openSetTierPriceModal()" class="px-3.5 py-2 bg-[#FFBF69]/25 hover:bg-[#FFBF69]/45 text-[#0F172A] border border-[#FFBF69] rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="openSetTierPriceModal()" class="px-3.5 py-2 bg-[#8BB9D9]/25 hover:bg-[#8BB9D9]/45 text-[#0F172A] border border-[#8BB9D9] rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 <span class="text-[#D97706]">` + LucideIcon("tags", "w-4 h-4") + `</span><span>تسعير الفئات الخاصة</span>
               </button>
-              <button onclick="openUploadVouchersModal()" class="px-3.5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
+              <button onclick="openUploadVouchersModal()" class="px-3.5 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl font-bold text-xs shadow-sm flex items-center gap-1.5 transition">
                 ` + LucideIcon("vault", "w-4 h-4") + `<span>رفع أكواد للخزنة</span>
               </button>
-              <button onclick="openAddCardModal()" class="px-4 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl font-bold text-xs shadow-md shadow-[#FF9F1C]/20 flex items-center gap-1.5 transition">
+              <button onclick="openAddCardModal()" class="px-4 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl font-bold text-xs shadow-md shadow-[#D62935]/20 flex items-center gap-1.5 transition">
                 ` + LucideIcon("plus", "w-4 h-4") + `<span>إضافة بطاقة</span>
               </button>
             </div>
@@ -157,7 +157,7 @@ func GetTabsFintech() string {
           <div class="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden p-4 space-y-3">
             <div class="flex items-center justify-between">
               <h3 class="text-sm font-black text-[#0F172A]">مخزون الخزنة المشفرة (آخر 100 بطاقة)</h3>
-              <button onclick="loadDigitalCards()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#CBF3F0]/40 border border-slate-200 text-[#0F172A] rounded-xl text-xs font-bold transition">تحديث المخزون</button>
+              <button onclick="loadDigitalCards()" class="px-3 py-1.5 bg-slate-50 hover:bg-[#E8F1F8]/40 border border-slate-200 text-[#0F172A] rounded-xl text-xs font-bold transition">تحديث المخزون</button>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-right border-collapse text-xs">

@@ -238,7 +238,7 @@ func (s *Service) GetDelta(ctx context.Context, merchantID int64, cursorStr stri
 
 	// 4. Store Expenses (store_expenses)
 	expensesQuery := `
-		SELECT id, title, amount, COALESCE(category, ''), COALESCE(notes, ''), created_at, updated_at
+		SELECT id, title, amount, COALESCE(category, ''), COALESCE(notes, ''), is_deleted, created_at, updated_at
 		FROM store_expenses
 		WHERE user_id = $1 AND updated_at > $2
 		ORDER BY updated_at ASC
@@ -252,8 +252,9 @@ func (s *Service) GetDelta(ctx context.Context, merchantID int64, cursorStr stri
 		var id int64
 		var title, category, notes string
 		var amount float64
+		var isDeleted bool
 		var createdAt, updatedAt time.Time
-		if scanErr := expenseRows.Scan(&id, &title, &amount, &category, &notes, &createdAt, &updatedAt); scanErr != nil {
+		if scanErr := expenseRows.Scan(&id, &title, &amount, &category, &notes, &isDeleted, &createdAt, &updatedAt); scanErr != nil {
 			expenseRows.Close()
 			return nil, fmt.Errorf("sync scan store_expenses: %w", scanErr)
 		}
@@ -264,6 +265,7 @@ func (s *Service) GetDelta(ctx context.Context, merchantID int64, cursorStr stri
 			"amount":      amount,
 			"notes":       notes,
 			"description": title,
+			"is_deleted":  isDeleted,
 			"created_at":  createdAt,
 			"updated_at":  updatedAt,
 		})

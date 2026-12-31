@@ -100,7 +100,7 @@ func GetModalsCore() string {
         <div class="p-3 bg-slate-50 rounded-2xl border border-slate-100">
           <span class="text-[10px] text-slate-400 block font-bold">المشترك المستهدف:</span>
           <span id="wallet-adjust-user-name" class="text-xs font-bold text-slate-800 block">...</span>
-          <span id="wallet-adjust-current-balance" class="text-xs font-black text-[#1FA396] block mt-0.5">الرصيد الحالي: 0 د.ع</span>
+          <span id="wallet-adjust-current-balance" class="text-xs font-black text-[#072B4F] block mt-0.5">الرصيد الحالي: 0 د.ع</span>
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
@@ -121,7 +121,7 @@ func GetModalsCore() string {
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal('modal-wallet-adjust')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
-          <button type="submit" class="px-5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl text-xs font-bold shadow-sm transition">تنفيذ القيد المحاسبي</button>
+          <button type="submit" class="px-5 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl text-xs font-bold shadow-sm transition">تنفيذ القيد المحاسبي</button>
         </div>
       </form>
     </div>
@@ -181,7 +181,7 @@ func GetModalsCore() string {
     <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-          <span class="text-[#2EC4B6]">` + LucideIcon("sparkles", "w-4 h-4") + `</span>
+          <span class="text-[#031A31]">` + LucideIcon("sparkles", "w-4 h-4") + `</span>
           <span>توليد دفعة أكواد تفعيل جديدة</span>
         </h3>
         <button onclick="closeModal('modal-generate-codes')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
@@ -216,12 +216,12 @@ func GetModalsCore() string {
           </button>
         </div>
       </form>
-      <div id="gen-codes-result-box" class="hidden p-4 bg-[#CBF3F0]/55 rounded-2xl border border-[#2EC4B6]/40 space-y-3">
+      <div id="gen-codes-result-box" class="hidden p-4 bg-[#E8F1F8]/55 rounded-2xl border border-[#031A31]/40 space-y-3">
         <div class="flex items-center justify-between">
           <span class="text-xs font-black text-slate-800">تم توليد الأكواد بنجاح:</span>
           <div class="flex items-center gap-1.5">
-            <button type="button" onclick="copyGeneratedCodes()" class="px-2.5 py-1 bg-white border border-[#2EC4B6]/40 text-[#0F766E] hover:bg-[#CBF3F0] rounded-lg text-[11px] font-bold">نسخ الكل</button>
-            <button type="button" onclick="shareGeneratedCodesWhatsApp()" class="px-2.5 py-1 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-lg text-[11px] font-bold flex items-center gap-1">` + LucideIcon("message-circle", "w-3.5 h-3.5") + `<span>واتساب</span></button>
+            <button type="button" onclick="copyGeneratedCodes()" class="px-2.5 py-1 bg-white border border-[#031A31]/40 text-[#0F766E] hover:bg-[#E8F1F8] rounded-lg text-[11px] font-bold">نسخ الكل</button>
+            <button type="button" onclick="shareGeneratedCodesWhatsApp()" class="px-2.5 py-1 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-lg text-[11px] font-bold flex items-center gap-1">` + LucideIcon("message-circle", "w-3.5 h-3.5") + `<span>واتساب</span></button>
             <button type="button" onclick="exportGeneratedCodesCSV()" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-900 text-white rounded-lg text-[11px] font-bold">تصدير</button>
           </div>
         </div>
@@ -276,7 +276,7 @@ func GetModalsFintech() string {
     <div class="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-100 p-6 space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
         <h3 class="text-sm font-black text-slate-800 flex items-center gap-2">
-          <span class="text-[#1FA396]">` + LucideIcon("lock", "w-4 h-4") + `</span>
+          <span class="text-[#072B4F]">` + LucideIcon("lock", "w-4 h-4") + `</span>
           <span>رفع أكواد للخزنة المشفرة</span>
         </h3>
         <button onclick="closeModal('modal-upload-vouchers')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
@@ -312,7 +312,7 @@ func GetModalsFintech() string {
         </div>
         <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button type="button" onclick="closeModal('modal-upload-vouchers')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
-          <button type="submit" id="btn-upload-vouchers" class="px-5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl text-xs font-bold shadow-sm transition">تشفير ورفع للخزنة</button>
+          <button type="submit" id="btn-upload-vouchers" class="px-5 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl text-xs font-bold shadow-sm transition">تشفير ورفع للخزنة</button>
         </div>
       </form>
     </div>
@@ -379,7 +379,7 @@ func GetModalsFintech() string {
           <p id="statement-header-info" class="text-xs text-slate-400">...</p>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="shareStatementWhatsApp()" class="px-3 py-1.5 bg-[#CBF3F0]/55 text-[#0F766E] hover:bg-[#CBF3F0] rounded-xl text-xs font-bold flex items-center gap-1.5">` + LucideIcon("message-circle", "w-4 h-4") + `<span>مشاركة واتساب</span></button>
+          <button onclick="shareStatementWhatsApp()" class="px-3 py-1.5 bg-[#E8F1F8]/55 text-[#0F766E] hover:bg-[#E8F1F8] rounded-xl text-xs font-bold flex items-center gap-1.5">` + LucideIcon("message-circle", "w-4 h-4") + `<span>مشاركة واتساب</span></button>
           <button onclick="window.print()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold flex items-center gap-1.5">` + LucideIcon("printer", "w-4 h-4") + `<span>طباعة التقرير</span></button>
           <button onclick="closeModal('modal-statement')" aria-label="إغلاق" class="text-slate-400 hover:text-slate-600 p-1 transition">` + LucideIcon("x", "w-5 h-5") + `</button>
         </div>
@@ -396,14 +396,14 @@ func GetModalsEnterprise() string {
     <div class="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-100 max-h-[90vh] flex flex-col overflow-hidden">
       <div class="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
         <div class="flex items-center gap-3">
-          <div class="w-12 h-12 rounded-2xl bg-[#CBF3F0]/60 text-brand flex items-center justify-center text-xl font-black">
+          <div class="w-12 h-12 rounded-2xl bg-[#E8F1F8]/60 text-brand flex items-center justify-center text-xl font-black">
             ` + LucideIcon("scan-eye", "w-6 h-6") + `
           </div>
           <div>
             <div class="flex items-center gap-2">
               <h3 id="sub360-name" class="text-base font-black text-slate-800">ملف المشترك الشامل</h3>
-              <span id="sub360-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/60 text-brand">مشترك</span>
-              <span id="sub360-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#CBF3F0]/55 text-[#1FA396]">نشط</span>
+              <span id="sub360-role-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/60 text-brand">مشترك</span>
+              <span id="sub360-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-black bg-[#E8F1F8]/55 text-[#072B4F]">نشط</span>
             </div>
             <p id="sub360-email-phone" dir="ltr" style="text-align:right" class="text-xs text-slate-400 mt-0.5 font-mono">user@example.com</p>
           </div>
@@ -415,11 +415,11 @@ func GetModalsEnterprise() string {
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
             <span class="text-[10px] text-slate-400 block font-bold">الرصيد المالي الحالي</span>
-            <span id="sub360-wallet" class="text-base font-black text-[#1FA396]">0 د.ع</span>
+            <span id="sub360-wallet" class="text-base font-black text-[#072B4F]">0 د.ع</span>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
             <span class="text-[10px] text-slate-400 block font-bold">سقف الائتمان</span>
-            <span id="sub360-credit-limit" class="text-base font-black text-[#1FA396]">0 د.ع</span>
+            <span id="sub360-credit-limit" class="text-base font-black text-[#072B4F]">0 د.ع</span>
           </div>
           <div class="p-3.5 bg-slate-50 rounded-2xl border border-slate-200">
             <span class="text-[10px] text-slate-400 block font-bold">الباقة الحالية</span>
@@ -432,21 +432,21 @@ func GetModalsEnterprise() string {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="p-4 bg-[#CBF3F0]/35 rounded-2xl border border-[#2EC4B6]/25">
+          <div class="p-4 bg-[#E8F1F8]/35 rounded-2xl border border-[#031A31]/25">
             <div class="flex items-center justify-between text-xs font-bold text-slate-800 mb-1">
-              <span>مخزون الشرائح</span><span class="text-[#1FA396]">` + LucideIcon("credit-card", "w-4 h-4") + `</span>
+              <span>مخزون الشرائح</span><span class="text-[#072B4F]">` + LucideIcon("credit-card", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-vouchers" class="text-sm font-black text-[#0F766E]">0</div>
           </div>
-          <div class="p-4 bg-[#FFBF69]/20 rounded-2xl border border-[#FFBF69]/60">
+          <div class="p-4 bg-[#8BB9D9]/20 rounded-2xl border border-[#8BB9D9]/60">
             <div class="flex items-center justify-between text-xs font-bold text-[#0F172A] mb-1">
               <span>الديون المتبقية</span><span class="text-[#D97706]">` + LucideIcon("receipt-text", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-debts" class="text-sm font-black text-slate-700">0 د.ع</div>
           </div>
-          <div class="p-4 bg-[#CBF3F0]/35 rounded-2xl border border-[#2EC4B6]/25">
+          <div class="p-4 bg-[#E8F1F8]/35 rounded-2xl border border-[#031A31]/25">
             <div class="flex items-center justify-between text-xs font-bold text-[#0F172A] mb-1">
-              <span>الأرباح المحققة</span><span class="text-[#1FA396]">` + LucideIcon("trending-up", "w-4 h-4") + `</span>
+              <span>الأرباح المحققة</span><span class="text-[#072B4F]">` + LucideIcon("trending-up", "w-4 h-4") + `</span>
             </div>
             <div id="sub360-profits" class="text-sm font-black text-slate-900">0 د.ع</div>
           </div>
@@ -455,7 +455,7 @@ func GetModalsEnterprise() string {
         <div class="p-4 bg-slate-50 rounded-2xl border border-slate-200 space-y-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <span class="text-[#2EC4B6]">` + LucideIcon("fingerprint", "w-4 h-4") + `</span>
+              <span class="text-[#031A31]">` + LucideIcon("fingerprint", "w-4 h-4") + `</span>
               <h4 class="text-xs font-black text-slate-800">بصمة الجهاز والتحكم بالأمان</h4>
             </div>
             <div id="sub360-device-lock-badge"></div>
@@ -491,10 +491,10 @@ func GetModalsEnterprise() string {
 
       <div class="p-4 border-t border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <button id="sub360-btn-impersonate" class="px-3.5 py-2 bg-[#2EC4B6] hover:bg-[#1FA396] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+          <button id="sub360-btn-impersonate" class="px-3.5 py-2 bg-[#031A31] hover:bg-[#072B4F] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
             ` + LucideIcon("eye", "w-4 h-4") + `<span>معاينة الحساب للقراءة فقط</span>
           </button>
-          <button id="sub360-btn-lock" class="px-3.5 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
+          <button id="sub360-btn-lock" class="px-3.5 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
             ` + LucideIcon("lock", "w-4 h-4") + `<span>إدارة الجهاز</span>
           </button>
           <button id="sub360-btn-kick" class="px-3.5 py-2 bg-[#EF4444] hover:bg-rose-600 text-white rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm">
@@ -564,15 +564,15 @@ func GetModalsEnterprise() string {
           <input type="text" id="bulk-param-msg" placeholder="ملاحظة الإجراء أو نص الإشعار..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 outline-none focus:border-brand">
         </div>
 
-        <div id="bulk-preview-box" class="p-3 bg-[#FFBF69]/20 rounded-2xl border border-[#FFBF69]/60 text-xs hidden">
+        <div id="bulk-preview-box" class="p-3 bg-[#8BB9D9]/20 rounded-2xl border border-[#8BB9D9]/60 text-xs hidden">
           <p id="bulk-preview-text" class="text-slate-900 font-bold">...</p>
         </div>
 
         <div class="flex items-center justify-between pt-2 border-t border-slate-100">
-          <button type="button" onclick="runBulkPreview()" class="px-4 py-2 bg-[#FFBF69]/40 hover:bg-[#FFBF69]/60 text-slate-900 rounded-xl text-xs font-bold transition">معاينة العدد</button>
+          <button type="button" onclick="runBulkPreview()" class="px-4 py-2 bg-[#8BB9D9]/40 hover:bg-[#8BB9D9]/60 text-slate-900 rounded-xl text-xs font-bold transition">معاينة العدد</button>
           <div class="flex items-center gap-2">
             <button type="button" onclick="closeModal('modal-bulk-action')" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold">إلغاء</button>
-            <button type="button" onclick="runBulkExecute()" class="px-5 py-2 bg-[#FF9F1C] hover:bg-[#E58A0B] text-white rounded-xl text-xs font-bold shadow-sm transition">تنفيذ الإجراء</button>
+            <button type="button" onclick="runBulkExecute()" class="px-5 py-2 bg-[#D62935] hover:bg-[#AA1E28] text-white rounded-xl text-xs font-bold shadow-sm transition">تنفيذ الإجراء</button>
           </div>
         </div>
       </div>
@@ -594,10 +594,10 @@ func GetModalsEnterprise() string {
           <span id="devctrl-lock-status" class="text-[11px] font-black text-slate-600 block mt-1">الحالة: غير مقفل</span>
         </div>
         <div class="space-y-2 pt-2">
-          <button type="button" onclick="submitToggleDeviceLock()" id="devctrl-btn-toggle-lock" class="w-full py-2.5 px-3 bg-[#FFBF69]/20 hover:bg-[#FFBF69]/40 text-slate-700 border border-[#FF9F1C]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
+          <button type="button" onclick="submitToggleDeviceLock()" id="devctrl-btn-toggle-lock" class="w-full py-2.5 px-3 bg-[#8BB9D9]/20 hover:bg-[#8BB9D9]/40 text-slate-700 border border-[#D62935]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
             <span class="flex items-center gap-2">` + LucideIcon("lock", "w-4 h-4") + `<span id="devctrl-toggle-text">قفل الجهاز</span></span>
           </button>
-          <button type="button" onclick="submitResetDevice()" class="w-full py-2.5 px-3 bg-[#CBF3F0]/60 hover:bg-[#CBF3F0] text-slate-900 border border-[#2EC4B6]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
+          <button type="button" onclick="submitResetDevice()" class="w-full py-2.5 px-3 bg-[#E8F1F8]/60 hover:bg-[#E8F1F8] text-slate-900 border border-[#031A31]/40 rounded-xl text-xs font-bold transition flex items-center justify-between">
             <span class="flex items-center gap-2">` + LucideIcon("refresh-cw", "w-4 h-4") + `<span>تصفير بصمة الجهاز (فك الارتباط)</span></span>
           </button>
           <button type="button" onclick="submitKickSessions()" class="w-full py-2.5 px-3 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-xs font-bold transition flex items-center justify-between">
@@ -678,7 +678,7 @@ func GetToast() string {
 	return `  <!-- GLOBAL TOAST NOTIFICATION -->
   <div id="toast" class="fixed bottom-5 left-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
     <div id="toast-inner" class="flex items-center gap-2.5 px-4 py-3 rounded-2xl shadow-xl text-xs font-bold text-white bg-slate-900 border border-slate-800">
-      <span id="toast-icon" class="text-[#2EC4B6]">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
+      <span id="toast-icon" class="text-[#031A31]">` + LucideIcon("check-circle", "w-[18px] h-[18px]") + `</span>
       <span id="toast-text">تمت العملية بنجاح</span>
     </div>
   </div>
