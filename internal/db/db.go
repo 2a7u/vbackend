@@ -1,5 +1,3 @@
-// Package db owns the PostgreSQL connection pool and the idempotent
-// auto-migration executed on server startup.
 package db
 
 import (
@@ -14,24 +12,23 @@ import (
 //go:embed schema.sql
 var schemaSQL string
 
-// Connect creates a pgx connection pool and verifies connectivity.
+// Connect opens a tuned PostgreSQL connection pool and verifies connectivity.
 func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, fmt.Errorf("parse DATABASE_URL: %w", err)
+		return nil, fmt.Errorf("parse database url: %w", err)
 	}
-	cfg.MaxConns = 10                       // keep pool small; Railway/Fly instances are single-tenant processes
-	cfg.MinConns = 1
-	cfg.MaxConnLifetime = time.Hour         // survive managed-Postgres failovers
-	cfg.MaxConnIdleTime = 30 * time.Minute
-	cfg.HealthCheckPeriod = time.Minute
+	cfg.MaxConns = 25
+	cfg.MinConns = 2
+	cfg.MaxConnIdleTime = 5 * time.Minute
+	cfg.MaxConnLifetime = 30 * time.Minute
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {
-		return nil, fmt.Errorf("create pool: %w", err)
+		return nil, fmt.Errorf("create pgx pool: %w", err)
 	}
 
-	pingCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	if err := pool.Ping(pingCtx); err != nil {
 		pool.Close()
@@ -40,14 +37,14 @@ func Connect(ctx context.Context, databaseURL string) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// Migrate applies schema.sql idempotently (CREATE TABLE IF NOT EXISTS ...).
-// Executed with no bind args, so pgx uses the simple query protocol which
-// supports multi-statement scripts.
-func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
-	migCtx, cancel := context.WithTimeout(ctx, 60*time.Second)
-	defer cancel()
-	if _, err := pool.Exec(migCtx, schemaSQL); err != nil {
-		return fmt.Errorf("apply schema: %w", err)
+// InitSchema applies the idempotent canonical 14-table schema.
+// It never drops, truncates, or resets existing user data.
+func InitSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	if pool == nil {
+		return fmt.Errorf("database pool is nil")
+	}
+	if _, err := pool.Exec(ctx, schemaSQL); err != nil {
+		return fmt.Errorf("apply canonical schema: %w", err)
 	}
 	return nil
 }
